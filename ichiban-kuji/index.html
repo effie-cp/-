@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이치방쿠지 상품 기획</title>
+<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 붉은 상단 띠와 경품 등급 티켓 보드, 발주 단계 막대가 있는 재고·생산 관리 화면입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 실무 도구 — 빠르고 단정하게, 숫자가 먼저 보이게
+   IDEA: 쿠지 매장의 경품 등급 보드(A상·B상…라스트원 티켓이 줄지어 붙은 판)
+   PICTURE: 선택한 IP의 등급 티켓 보드 + 발주 단계 막대
+   COLOUR and TYPE: 쿠지 레드 띠, 흰 패널, 금색 라스트원 액센트 / Black Han Sans 제목, Noto Sans KR 본문
+   LAYOUT: 왼쪽 IP 목록, 오른쪽 보드와 품목 표; 600px 아래에선 위아래로 쌓기 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f3ef,#141112);--panel:light-dark(#fff,#1f1a1b);--ink:light-dark(#1d1718,#f2ecea);
+--mute:light-dark(#6f6466,#a99d9f);--line:light-dark(#e6dfdb,#352c2e);--red:#c8102e;--red2:light-dark(#a00d24,#e2334e);
+--gold:#f2b705;--soft:light-dark(#fbeaec,#3a1d22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.grade b{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);min-height:40px;padding:0 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.ghost{background:transparent;border-color:transparent;color:var(--mute)}
+.top{background:var(--red);color:#fff;padding:18px max(4vw,16px);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:clamp(26px,3.4vw,36px)}
+.top .sum{display:flex;gap:22px;margin-inline-start:auto;flex-wrap:wrap}
+.top .sum div{font-size:13px;opacity:.85}.top .sum b{display:block;font-size:22px;opacity:1;font-variant-numeric:tabular-nums}
+#sync{font-size:12px;opacity:.8}
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;padding:20px max(4vw,16px);max-width:1440px;margin:auto}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;align-self:start;position:sticky;top:12px}
+aside h2{font-size:18px;padding:6px 8px 10px}
+.ipl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ipl button{width:100%;text-align:start;border:0;display:flex;align-items:center;gap:10px;min-height:44px;background:transparent}
+.ipl button[aria-current=true]{background:var(--soft);font-weight:700}
+.ipl i{width:12px;height:12px;border-radius:50%;flex:none}.ipl small{margin-inline-start:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.addip{display:grid;gap:8px;margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+input,select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:40px;padding:6px 10px;font-size:16px;width:100%}
+main{display:grid;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.head h2{font-size:clamp(28px,3vw,40px)}.head p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.head .act{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:18px}
+.grade{position:relative;border-radius:10px;padding:14px 14px 12px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.grade::after{content:"";position:absolute;inset:auto 0 0 0;height:5px;background:var(--c,var(--red))}
+.grade b{font-size:30px;color:var(--c,var(--red));display:block}
+.grade span{display:block;font-size:14px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grade small{color:var(--mute);font-size:13px}
+.grade.last{background:linear-gradient(160deg,#fff4c9,#f2b705);color:#2a1d00;border-color:#d9a300}.grade.last b{color:#2a1d00}.grade.last small{color:#5a4300}
+.pipe{display:flex;height:34px;border-radius:8px;overflow:hidden;margin-top:18px;background:var(--bg)}
+.pipe div{display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;transition:flex-basis .4s}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tools input{max-width:260px}.tools select{max-width:170px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:start;color:var(--mute);font-weight:500;font-size:13px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--soft)}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+.late{color:var(--red2);font-weight:700;font-size:12px;margin-inline-start:4px}
+.gb{font-family:"Black Han Sans",sans-serif;color:var(--red2);white-space:nowrap}
+.row-act{white-space:nowrap;text-align:right}.row-act button{min-height:34px;padding:0 10px;font-size:13px}
+.empty{padding:40px 10px;text-align:center;color:var(--mute)}
+dialog{border:0;border-radius:16px;padding:0;background:var(--panel);color:var(--ink);width:min(560px,94vw);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0007}
+dialog form{padding:22px;display:grid;gap:12px}dialog h2{font-size:24px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.dact{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;align-items:center;gap:12px;z-index:9}
+.toast button{min-height:32px;background:transparent;color:var(--gold);border-color:var(--gold)}
+pre,.scroll{overflow-x:auto}
+@media(prefers-reduced-motion:reduce){.pipe div{transition:none}}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static}}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.top .sum{margin:0}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.row-act{text-align:start}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <h1>이치방쿠지 상품 기획</h1>
+  <span id="sync">불러오는 중…</span>
+  <div class="sum" id="sum"></div>
+</header>
+<div class="wrap">
+  <aside>
+    <h2>IP 목록</h2>
+    <ul class="ipl" id="ipl"></ul>
+    <form class="addip" id="addip">
+      <input id="ipname" placeholder="새 IP 이름 (예: 원피스)" required maxlength="40">
+      <button class="pri" type="submit">+ IP 추가</button>
+    </form>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<dialog id="dlgItem"><form id="fItem" method="dialog">
+  <h2 id="dlgTitle">품목 추가</h2>
+  <div class="grid2">
+    <label>IP<select id="f_ip" required></select></label>
+    <label>등급<input id="f_grade" list="grades" required placeholder="A상"></label>
+  </div>
+  <label>상품명<input id="f_name" required maxlength="80" placeholder="예: 루피 피규어 기어5"></label>
+  <div class="grid2">
+    <label>품목 종류<input id="f_cat" list="cats" placeholder="피규어"></label>
+    <label>수량(개)<input id="f_qty" type="number" min="0" step="1" required></label>
+  </div>
+  <div class="grid2">
+    <label>발주 현황<select id="f_status"></select></label>
+    <label>담당업체<input id="f_vendor" list="vendors" placeholder="업체명"></label>
+  </div>
+  <div class="grid2">
+    <label>발주일<input id="f_order" type="date"></label>
+    <label>입고(예정)일<input id="f_arrive" type="date"></label>
+  </div>
+  <label>메모<textarea id="f_memo" rows="2"></textarea></label>
+  <div class="dact"><button type="button" class="ghost" data-close>취소</button><button class="pri" type="submit">저장</button></div>
+</form></dialog>
+
+<dialog id="dlgIp"><form id="fIp" method="dialog">
+  <h2>IP 정보</h2>
+  <label>IP 이름<input id="g_name" required maxlength="40"></label>
+  <div class="grid2">
+    <label>라이선서<input id="g_lic" placeholder="예: 반다이남코"></label>
+    <label>출시 예정일<input id="g_rel" type="date"></label>
+  </div>
+  <label>대표 색<input id="g_color" type="color"></label>
+  <label>메모<textarea id="g_memo" rows="2"></textarea></label>
+  <div class="dact"><button type="button" class="ghost" data-close>취소</button><button class="pri" type="submit">저장</button></div>
+</form></dialog>
+
+<dialog id="dlgAsk"><form method="dialog">
+  <h2 id="askT">삭제할까요?</h2><p id="askP" style="margin:0;color:var(--mute)"></p>
+  <div class="dact"><button value="no" class="ghost">취소</button><button value="yes" class="pri">삭제</button></div>
+</form></dialog>
+
+<datalist id="grades"><option>A상<option>B상<option>C상<option>D상<option>E상<option>F상<option>G상<option>H상<option>라스트원상</datalist>
+<datalist id="cats"></datalist><datalist id="vendors"></datalist>
+<div class="toast" id="toast"><span id="toastT"></span><button id="undo" type="button">되돌리기</button></div>
+
+<script>
+{
+const STATUS=[["plan","기획","#8a7f81"],["sample","샘플 검수","#7b5cc4"],["ordered","발주 완료","#2f6fd0"],["prod","생산 중","#e07b00"],["done","입고 완료","#1f9a5a"]];
+const SC=Object.fromEntries(STATUS.map(s=>[s[0],s]));
+const GRADE_ORDER=g=>{if(/라스트|last/i.test(g))return 99;const m=/^([A-Z])/i.exec(g);return m?m[1].toUpperCase().charCodeAt(0)-64:50};
+const PALETTE=["#c8102e","#2f6fd0","#e07b00","#1f9a5a","#7b5cc4","#d6336c","#0b8a8a"];
+const LS="kuji-planner-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmt=n=>Number(n||0).toLocaleString("ko-KR");
+
+let S={ips:[],items:[]},db=null,sel="all",q="",fs="",fv="",editing=null,lastDel=null,loaded=false;
+
+function sample(){
+  const a=uid()+"a",b=uid()+"b";
+  const t=today();
+  return {ips:[
+    {id:a,name:"원피스",licensor:"반다이남코",release:"2027-03-20",color:"#c8102e",memo:"에그헤드 편 테마"},
+    {id:b,name:"주술회전",licensor:"반다이남코",release:"2027-05-15",color:"#2f6fd0",memo:""}],
+  items:[
+    {id:uid(),ipId:a,grade:"A상",name:"루피 기어5 피규어",cat:"피규어",qty:2,status:"prod",vendor:"한빛토이",order:"2026-11-02",arrive:"2027-01-20",memo:""},
+    {id:uid(),ipId:a,grade:"B상",name:"조로 피규어",cat:"피규어",qty:2,status:"ordered",vendor:"한빛토이",order:"2026-11-10",arrive:"2027-02-05",memo:""},
+    {id:uid(),ipId:a,grade:"C상",name:"아크릴 스탠드 6종",cat:"아크릴",qty:6,status:"sample",vendor:"아크릴공방",order:"",arrive:"2027-02-15",memo:"2차 샘플 대기"},
+    {id:uid(),ipId:a,grade:"D상",name:"핸드 타올",cat:"타올",qty:12,status:"done",vendor:"코튼라인",order:"2026-10-01",arrive:"2026-12-01",memo:""},
+    {id:uid(),ipId:a,grade:"E상",name:"러버 키링",cat:"키링",qty:30,status:"prod",vendor:"굿즈메이트",order:"2026-10-20",arrive:"2026-12-05",memo:"입고 지연 확인 필요"},
+    {id:uid(),ipId:a,grade:"라스트원상",name:"루피 기어5 스페셜 컬러",cat:"피규어",qty:1,status:"prod",vendor:"한빛토이",order:"2026-11-02",arrive:"2027-01-20",memo:""},
+    {id:uid(),ipId:b,grade:"A상",name:"고죠 사토루 피규어",cat:"피규어",qty:2,status:"plan",vendor:"",order:"",arrive:"",memo:"라이선서 컨펌 대기"},
+    {id:uid(),ipId:b,grade:"B상",name:"이타도리 유지 피규어",cat:"피규어",qty:2,status:"plan",vendor:"",order:"",arrive:"",memo:""},
+    {id:uid(),ipId:b,grade:"C상",name:"클리어 파일 세트",cat:"문구",qty:10,status:"sample",vendor:"페이퍼랩",order:"",arrive:"2027-03-10",memo:""}]};
+}
+
+/* ---------- storage: shared db when available, else this browser ---------- */
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS));if(v&&Array.isArray(v.ips))return v}catch(e){}return null}
+async function put(kind,obj){
+  const list=S[kind],i=list.findIndex(x=>x.id===obj.id);
+  if(i>=0)list[i]=obj;else list.push(obj);
+  render();
+  if(db){try{const{id,...rest}=obj;await db.collection(kind).doc(id).set(rest)}catch(e){toast("저장 실패: 권한이나 연결을 확인하세요")}}
+  else saveLocal();
+}
+async function del(kind,id){
+  S[kind]=S[kind].filter(x=>x.id!==id);render();
+  if(db){try{await db.collection(kind).doc(id).delete()}catch(e){toast("삭제 실패: 권한이나 연결을 확인하세요")}}
+  else saveLocal();
+}
+
+/* ---------- render ---------- */
+const ipOf=id=>S.ips.find(x=>x.id===id);
+const isLate=it=>it.arrive&&it.status!=="done"&&it.arrive<today();
+function scoped(){return sel==="all"?S.items:S.items.filter(i=>i.ipId===sel)}
+
+function render(){
+  if(sel!=="all"&&!ipOf(sel))sel="all";
+  const all=S.items;
+  $("sum").innerHTML=[["IP",S.ips.length],["품목",all.length],["총 수량",fmt(all.reduce((s,i)=>s+(+i.qty||0),0))],["입고 지연",all.filter(isLate).length]]
+    .map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join("");
+  $("ipl").innerHTML=`<li><button data-sel="all" aria-current="${sel==="all"}"><i style="background:var(--ink)"></i>전체 보기<small>${all.length}</small></button></li>`+
+    S.ips.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><i style="background:${esc(p.color||"#c8102e")}"></i>${esc(p.name)}<small>${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join("");
+  $("cats").innerHTML=[...new Set(["피규어","아크릴","타올","키링","문구","식기","인형",...all.map(i=>i.cat).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join("");
+  const vendors=[...new Set(all.map(i=>i.vendor).filter(Boolean))].sort();
+  $("vendors").innerHTML=vendors.map(c=>`<option value="${esc(c)}">`).join("");
+
+  if(!S.ips.length){
+    $("main").innerHTML=`<div class="card empty"><h2 style="font-size:28px;color:var(--ink)">아직 IP가 없어요</h2><p>왼쪽에서 IP를 추가하거나, 예시 데이터로 시작해 보세요.</p><button class="pri" id="seed">예시 데이터 넣기</button></div>`;
+    return;
+  }
+  const p=sel==="all"?null:ipOf(sel);
+  const items=scoped();
+  const qty=items.reduce((s,i)=>s+(+i.qty||0),0);
+  const byStatus=STATUS.map(s=>[s,items.filter(i=>(i.status||"plan")===s[0]).length]);
+  const sorted=[...items].sort((a,b)=>(sel==="all"?(ipOf(a.ipId)?.name||"").localeCompare(ipOf(b.ipId)?.name||""):0)||GRADE_ORDER(a.grade)-GRADE_ORDER(b.grade)||a.name.localeCompare(b.name));
+
+  // grade board: group by grade
+  const groups={};for(const it of sorted){(groups[it.grade]??=[]).push(it)}
+  const board=sel==="all"
+    ? S.ips.map(ip=>{const its=S.items.filter(i=>i.ipId===ip.id),d=its.filter(i=>i.status==="done").length;
+        return `<div class="grade" style="--c:${esc(ip.color||"#c8102e")}"><b>${esc(ip.name)}</b><span>품목 ${its.length} · ${fmt(its.reduce((s,i)=>s+(+i.qty||0),0))}개</span><small>입고 ${d}/${its.length}${ip.release?" · 출시 "+esc(ip.release):""}</small></div>`}).join("")
+    : Object.entries(groups).sort((a,b)=>GRADE_ORDER(a[0])-GRADE_ORDER(b[0])).map(([g,its])=>{
+        const last=GRADE_ORDER(g)===99,q=its.reduce((s,i)=>s+(+i.qty||0),0);
+        return `<div class="grade${last?" last":""}" style="--c:${esc(p.color||"#c8102e")}"><b>${esc(g)}</b><span title="${esc(its.map(i=>i.name).join(", "))}">${esc(its[0].name)}${its.length>1?` 외 ${its.length-1}`:""}</span><small>${fmt(q)}개 · ${esc(SC[its[0].status]?.[1]||"기획")}</small></div>`}).join("");
+
+  const fil=sorted.filter(i=>(!fs||i.status===fs)&&(!fv||i.vendor===fv)&&(!q||[i.name,i.grade,i.cat,i.vendor,i.memo].join(" ").toLowerCase().includes(q)));
+  const rows=fil.map(i=>{const s=SC[i.status]||SC.plan;return `<tr>
+    ${sel==="all"?`<td>${esc(ipOf(i.ipId)?.name||"-")}</td>`:""}
+    <td class="gb">${esc(i.grade)}</td><td>${esc(i.name)}${i.memo?`<div style="font-size:12px;color:var(--mute)">${esc(i.memo)}</div>`:""}</td>
+    <td>${esc(i.cat||"")}</td><td class="n">${fmt(i.qty)}</td>
+    <td><select aria-label="발주 현황" data-st="${esc(i.id)}" style="min-height:34px;width:auto;padding:2px 6px;font-size:13px;border-color:${s[2]};color:${s[2]};font-weight:700">${STATUS.map(x=>`<option value="${x[0]}"${x[0]===s[0]?" selected":""}>${x[1]}</option>`).join("")}</select></td>
+    <td>${esc(i.vendor||"")}</td><td class="d">${esc(i.order||"")}</td>
+    <td class="d">${esc(i.arrive||"")}${isLate(i)?'<span class="late">지연</span>':""}</td>
+    <td class="row-act"><button data-ed="${esc(i.id)}">수정</button> <button class="ghost" data-del="${esc(i.id)}">삭제</button></td></tr>`}).join("");
+
+  $("main").innerHTML=`
+  <section class="card">
+    <div class="head"><div><h2>${p?esc(p.name):"전체 IP 현황"}</h2>
+      <p>${p?[p.licensor&&"라이선서 "+esc(p.licensor),p.release&&"출시 예정 "+esc(p.release),p.memo&&esc(p.memo)].filter(Boolean).join(" · ")||"IP 정보를 입력해 보세요":`IP ${S.ips.length}개 · 품목 ${items.length}개`} · 총 ${fmt(qty)}개</p></div>
+      <div class="act">${p?`<button id="editIp">IP 정보 수정</button><button class="ghost" id="delIp">IP 삭제</button>`:""}<button class="pri" id="addItem">+ 품목 추가</button></div></div>
+    <div class="board">${board||'<div class="empty" style="grid-column:1/-1">품목을 추가하면 등급 보드가 채워져요</div>'}</div>
+    <div class="pipe" role="img" aria-label="발주 단계별 품목 수">${items.length?byStatus.filter(x=>x[1]).map(([s,n])=>`<div style="flex:${n} 1 0;background:${s[2]}" title="${s[1]} ${n}">${n}</div>`).join(""):""}</div>
+    <div class="legend">${byStatus.map(([s,n])=>`<span><i style="background:${s[2]}"></i>${s[1]} ${n}</span>`).join("")}</div>
+  </section>
+  <section class="card">
+    <div class="tools">
+      <input id="q" type="search" placeholder="상품명·업체·메모 검색" value="${esc(q)}">
+      <select id="fs"><option value="">모든 현황</option>${STATUS.map(s=>`<option value="${s[0]}"${fs===s[0]?" selected":""}>${s[1]}</option>`).join("")}</select>
+      <select id="fv"><option value="">모든 업체</option>${vendors.map(v=>`<option${fv===v?" selected":""}>${esc(v)}</option>`).join("")}</select>
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr>${sel==="all"?"<th>IP</th>":""}<th>등급</th><th>상품명</th><th>종류</th><th style="text-align:right">수량</th><th>발주 현황</th><th>담당업체</th><th>발주일</th><th>입고일</th><th></th></tr></thead>
+    <tbody>${rows||`<tr><td colspan="10" class="empty">${items.length?"조건에 맞는 품목이 없어요":"아직 품목이 없어요. ‘+ 품목 추가’로 시작하세요"}</td></tr>`}</tbody></table></div>
+  </section>`;
+}
+
+/* ---------- dialogs ---------- */
+function openItem(it){
+  editing=it||null;
+  $("dlgTitle").textContent=it?"품목 수정":"품목 추가";
+  $("f_ip").innerHTML=S.ips.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  $("f_status").innerHTML=STATUS.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("");
+  const v=it||{ipId:sel!=="all"?sel:S.ips[0]?.id,grade:"",name:"",cat:"",qty:1,status:"plan",vendor:"",order:"",arrive:"",memo:""};
+  $("f_ip").value=v.ipId;$("f_grade").value=v.grade;$("f_name").value=v.name;$("f_cat").value=v.cat||"";$("f_qty").value=v.qty;
+  $("f_status").value=v.status||"plan";$("f_vendor").value=v.vendor||"";$("f_order").value=v.order||"";$("f_arrive").value=v.arrive||"";$("f_memo").value=v.memo||"";
+  $("dlgItem").showModal();$("f_grade").focus();
+}
+function openIp(){const p=ipOf(sel);if(!p)return;$("g_name").value=p.name;$("g_lic").value=p.licensor||"";$("g_rel").value=p.release||"";$("g_color").value=p.color||"#c8102e";$("g_memo").value=p.memo||"";$("dlgIp").showModal()}
+function ask(t,pTxt){return new Promise(r=>{const d=$("dlgAsk");$("askT").textContent=t;$("askP").textContent=pTxt;d.returnValue="";d.showModal();d.addEventListener("close",()=>r(d.returnValue==="yes"),{once:true})})}
+let tt;function toast(msg,undo){$("toastT").textContent=msg;$("undo").style.display=undo?"":"none";$("toast").style.display="flex";clearTimeout(tt);tt=setTimeout(()=>{$("toast").style.display="none"},6000)}
+
+$("fItem").addEventListener("submit",e=>{
+  e.preventDefault();
+  const o={id:editing?.id||uid(),ipId:$("f_ip").value,grade:$("f_grade").value.trim(),name:$("f_name").value.trim(),cat:$("f_cat").value.trim(),
+    qty:Math.max(0,parseInt($("f_qty").value,10)||0),status:$("f_status").value,vendor:$("f_vendor").value.trim(),order:$("f_order").value,arrive:$("f_arrive").value,memo:$("f_memo").value.trim(),updated:Date.now()};
+  $("dlgItem").close();put("items",o);toast(editing?"품목을 수정했어요":"품목을 추가했어요");
+});
+$("fIp").addEventListener("submit",e=>{
+  e.preventDefault();const p=ipOf(sel);if(!p)return;
+  put("ips",{...p,name:$("g_name").value.trim()||p.name,licensor:$("g_lic").value.trim(),release:$("g_rel").value,color:$("g_color").value,memo:$("g_memo").value.trim()});
+  $("dlgIp").close();
+});
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
+$("addip").addEventListener("submit",e=>{
+  e.preventDefault();const n=$("ipname").value.trim();if(!n)return;
+  if(S.ips.some(p=>p.name===n)){toast("이미 있는 IP예요");return}
+  const p={id:uid(),name:n,licensor:"",release:"",color:PALETTE[S.ips.length%PALETTE.length],memo:""};
+  $("ipname").value="";sel=p.id;put("ips",p);toast(`‘${n}’ IP를 추가했어요`);
+});
+$("undo").addEventListener("click",async()=>{
+  if(!lastDel)return;const d=lastDel;lastDel=null;$("toast").style.display="none";
+  if(d.ip)await put("ips",d.ip);for(const it of d.items)await put("items",it);
+});
+
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";render();return}
+  if(t.id==="addItem")return openItem();
+  if(t.id==="editIp")return openIp();
+  if(t.id==="seed"){const s=sample();for(const p of s.ips)await put("ips",p);for(const i of s.items)await put("items",i);return}
+  if(t.dataset.ed)return openItem(S.items.find(i=>i.id===t.dataset.ed));
+  if(t.dataset.del){const it=S.items.find(i=>i.id===t.dataset.del);if(!it)return;lastDel={items:[it]};await del("items",it.id);toast(`‘${it.name}’ 삭제됨`,true);return}
+  if(t.id==="delIp"){
+    const p=ipOf(sel);if(!p)return;const its=S.items.filter(i=>i.ipId===p.id);
+    if(!await ask(`‘${p.name}’ IP를 삭제할까요?`,`이 IP의 품목 ${its.length}개도 함께 삭제됩니다.`))return;
+    lastDel={ip:p,items:its};sel="all";
+    for(const i of its)await del("items",i.id);await del("ips",p.id);toast(`‘${p.name}’ IP 삭제됨`,true);
+  }
+});
+document.addEventListener("input",e=>{
+  if(e.target.id==="q"){q=e.target.value.trim().toLowerCase();const pos=e.target.selectionStart;render();const n=$("q");n.focus();n.setSelectionRange(pos,pos)}
+});
+document.addEventListener("change",e=>{
+  if(e.target.id==="fs"){fs=e.target.value;render()}
+  if(e.target.id==="fv"){fv=e.target.value;render()}
+  if(e.target.dataset.st){const it=S.items.find(i=>i.id===e.target.dataset.st);if(it){const o={...it,status:e.target.value,updated:Date.now()};if(o.status==="done"&&!o.arrive)o.arrive=today();put("items",o)}}
+});
+
+/* ---------- boot ---------- */
+const cached=loadLocal();
+if(cached)S=cached;
+render();
+$("sync").textContent="이 브라우저에 저장";
+(async()=>{
+  try{db=window.claude?.use?await window.claude.use("db"):null}catch(e){db=null}
+  if(!db){
+    if(!cached){S=sample();saveLocal();render()}
+    $("sync").textContent="이 브라우저에만 저장됨";return;
+  }
+  $("sync").textContent="팀 공유 데이터 연결 중…";
+  const got={ips:false,items:false};
+  const timer=setTimeout(()=>{if(!loaded)$("sync").textContent="연결이 느려요 · 잠시 후 다시 확인하세요"},10000);
+  for(const kind of ["ips","items"]){
+    db.collection(kind).onSnapshot(snap=>{
+      S[kind]=snap.docs.map(d=>({id:d.id,...d.data()}));
+      if(!snap.metadata?.fromCache)got[kind]=true;
+      if(got.ips&&got.items&&!loaded){loaded=true;clearTimeout(timer);$("sync").textContent="팀 공유 데이터 · 실시간 동기화"}
+      render();
+    },err=>{clearTimeout(timer);$("sync").textContent="공유 데이터를 불러오지 못했어요"});
+  }
+})();
+}
+</script>
+</body>
+</html>
