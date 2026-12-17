@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>이치방쿠지 상품 기획</title>
-<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 흰 바탕에 얇은 선, 절취선이 있는 경품 티켓 카드와 발주 단계 막대가 있는 깔끔한 재고·생산 관리 화면입니다.">
+<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 품목마다 발주 여부를 체크하고, 업체×작품 표로 어떤 업체와 어떤 작업을 했는지 한눈에 봅니다. 흰 바탕에 얇은 선, 절취선 경품 티켓 카드가 있는 깔끔한 재고·생산 관리 화면입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /* VOICE: 조용하고 정확한 실무 도구 — 장식 대신 여백과 정렬
@@ -56,11 +56,11 @@ main{padding:32px clamp(16px,3vw,40px) 60px;max-width:1240px;width:100%}
 .kpi div{padding:16px 18px;border-inline-start:1px solid var(--line)}.kpi div:first-child{border:0;padding-inline-start:0}
 .kpi span{display:block;font-size:13px;color:var(--mute)}
 .kpi b{display:block;font-size:26px;font-weight:600;letter-spacing:-.03em;margin-top:2px}
-.kpi b.warn{color:var(--red)}
+.kpi b.warn{color:var(--red)}.kpi4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .kpi em{font-style:normal;font-size:13px;color:var(--mute);font-weight:400;margin-inline-start:3px}
 
 .sec{margin-top:36px}
-.sec>h3{font-size:14px;font-weight:600;margin-bottom:12px;display:flex;align-items:baseline;gap:8px}
+.sec>h3{font-size:14px;font-weight:600;margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .sec>h3 small{color:var(--mute);font-weight:400;font-size:13px}
 .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .tk{display:flex;background:var(--panel);border-radius:10px;box-shadow:0 0 0 1px var(--line),0 1px 2px #0000000a;
@@ -101,6 +101,24 @@ td.gr{font-weight:700;white-space:nowrap}
 .ra button:hover{color:var(--ink);background:var(--sel)}
 .vars{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.vars span{font-size:12px;background:var(--sel);color:var(--sub);padding:1px 7px;border-radius:5px;white-space:nowrap}.vars b{font-weight:600;color:var(--ink);margin-inline-start:4px}
 .sub2{font-size:12.5px;color:var(--mute);margin-top:2px}
+.chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;font-size:13px;color:var(--sub)}
+.chk input{appearance:none;-webkit-appearance:none;width:20px;height:20px;min-height:0;padding:0;margin:0;border:1.5px solid var(--line2);border-radius:5px;background:var(--panel);display:grid;place-items:center;cursor:pointer;flex:none}
+.chk input:checked{background:var(--ink);border-color:var(--ink)}
+.chk input:checked::after{content:"";width:5px;height:10px;border:solid var(--panel);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.chk .no{color:var(--red);font-weight:600}
+.mx{border-collapse:separate;border-spacing:0}
+.mx th,.mx td{vertical-align:top;border-bottom:1px solid var(--line);padding:12px}
+.mx th{white-space:nowrap}.mx td+td,.mx th+th{border-inline-start:1px solid var(--line)}
+.mx td{min-width:170px}.mx td:first-child{min-width:190px;position:sticky;left:0;background:var(--panel);z-index:1}
+.mx tbody tr:last-child td{border-bottom:0}.mx tbody tr:hover td{background:transparent}
+.vn{border:0;background:none;padding:0;min-height:0;font-size:15px;font-weight:700;text-align:start;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px}
+.vn:hover{background:none;text-decoration-color:var(--ink)}
+.vs{font-size:12.5px;color:var(--mute);margin-top:4px;line-height:1.5}
+.chip{display:flex;align-items:center;gap:7px;width:100%;border:0;background:var(--sel);border-radius:6px;min-height:30px;padding:4px 9px;font-size:12.5px;text-align:start;margin-bottom:4px;font-weight:500}
+.chip b{font-weight:700;flex:none}.chip small{margin-inline-start:auto;color:var(--mute);font-size:12px;white-space:nowrap;padding-inline-start:6px}
+.chip.no{background:transparent;box-shadow:inset 0 0 0 1px var(--line2)}
+.chip:hover{background:var(--hover);box-shadow:inset 0 0 0 1px var(--line2)}
+.none{color:var(--line2)}
 .empty{padding:56px 16px;text-align:center;color:var(--mute)}
 .empty h2{font-size:22px;color:var(--ink);margin-bottom:6px}.empty button{margin-top:16px}
 
@@ -117,7 +135,7 @@ input[type=color]{padding:3px;height:38px}
 .scroll{overflow-x:auto}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--line)}.ipl{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto}}
-@media(max-width:600px){.top{padding:0 16px}.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi div:nth-child(odd){border-inline-start:0;padding-inline-start:0}.kpi div:nth-child(n+3){border-top:1px solid var(--line)}
+@media(max-width:600px){.top{padding:0 16px}.kpi,.kpi4{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi b{font-size:clamp(18px,6vw,26px)}.kpi div:nth-child(odd){border-inline-start:0;padding-inline-start:0}.kpi div:nth-child(n+3){border-top:1px solid var(--line)}
 .grid2{grid-template-columns:minmax(0,1fr)}.head h2{font-size:26px}.tools input{max-width:none}.tools .pri{margin:0}
 table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-weight:400}.stack td:empty{display:none}.stack tbody tr{border-bottom:1px solid var(--line)}.ra{text-align:start}}
 </style>
@@ -131,6 +149,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
 </header>
 <div class="app">
   <aside>
+    <h2>보기</h2>
+    <ul class="ipl" id="nav" style="margin-bottom:18px"></ul>
     <h2>IP</h2>
     <ul class="ipl" id="ipl"></ul>
     <form class="addip" id="addip">
@@ -209,6 +229,7 @@ const won=n=>"₩"+fmt(Math.round(n||0));
 const boxCost=a=>a.reduce((s,i)=>s+(+i.price||0)*(+i.perBox||0),0);
 const orderAmt=a=>a.reduce((s,i)=>s+(+i.price||0)*(+i.qty||0),0);
 const parseVars=t=>t.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=/^(.*?)[\s:,]+([\d,]+)\s*개?$/.exec(l);return m?{n:m[1].trim(),q:parseInt(m[2].replace(/,/g,""),10)}:{n:l,q:0}});
+const isOrd=i=>["ordered","prod","done"].includes(i.status);
 const color=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#c8102e";
 
 let S={ips:[],items:[]},db=null,sel="all",q="",fs="",fv="",editing=null,lastDel=null,loaded=false;
@@ -253,10 +274,12 @@ const isLate=it=>it.arrive&&it.status!=="done"&&it.arrive<today();
 const sumQ=a=>a.reduce((s,i)=>s+(+i.qty||0),0);
 
 function render(){
-  if(sel!=="all"&&!ipOf(sel))sel="all";
+  if(sel!=="all"&&sel!=="vendors"&&!ipOf(sel))sel="all";
   const all=S.items;
-  $("ipl").innerHTML=`<li><button data-sel="all" aria-current="${sel==="all"}"><i style="background:var(--mute)"></i>전체<small class="num">${all.length}</small></button></li>`+
-    S.ips.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><i style="background:${color(p.color)}"></i>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join("");
+  const nVend=new Set(all.map(i=>i.vendor).filter(Boolean)).size,nNo=all.filter(i=>!isOrd(i)).length;
+  $("nav").innerHTML=`<li><button data-sel="all" aria-current="${sel==="all"}"><i style="background:var(--mute)"></i>전체 품목<small class="num">${nNo?`<span style="color:var(--red)">미발주 ${nNo}</span> · `:""}${all.length}</small></button></li>
+    <li><button data-sel="vendors" aria-current="${sel==="vendors"}"><i style="background:var(--mute);border-radius:50%"></i>업체별 정리<small class="num">${nVend}곳</small></button></li>`;
+  $("ipl").innerHTML=S.ips.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><i style="background:${color(p.color)}"></i>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join("");
   $("cats").innerHTML=[...new Set(["피규어","아크릴","타올","키링","문구","식기","인형",...all.map(i=>i.cat).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join("");
   const vendors=[...new Set(all.map(i=>i.vendor).filter(Boolean))].sort();
   $("vendors").innerHTML=vendors.map(c=>`<option value="${esc(c)}">`).join("");
@@ -265,9 +288,10 @@ function render(){
     $("main").innerHTML=`<div class="empty"><h2>아직 등록된 IP가 없어요</h2><p>왼쪽에서 IP를 추가하거나 예시 데이터로 둘러보세요.</p><button class="pri" id="seed">예시 데이터 넣기</button></div>`;
     return;
   }
+  if(sel==="vendors")return renderVendors();
   const p=sel==="all"?null:ipOf(sel);
   const items=sel==="all"?all:all.filter(i=>i.ipId===sel);
-  const done=items.filter(i=>i.status==="done").length,late=items.filter(isLate).length;
+  const nOrd=items.filter(isOrd).length,late=items.filter(isLate).length;
   const byStatus=STATUS.map(s=>[s,items.filter(i=>(i.status||"plan")===s[0]).length]);
   const sorted=[...items].sort((a,b)=>(sel==="all"?(ipOf(a.ipId)?.name||"").localeCompare(ipOf(b.ipId)?.name||""):0)||GRADE_ORDER(a.grade)-GRADE_ORDER(b.grade)||a.name.localeCompare(b.name));
 
@@ -282,13 +306,14 @@ function render(){
       return `<div class="tk${last?" last":""}"><div class="g${lbl.length>2?" long":""}">${last?"LAST<br>ONE":esc(lbl)}</div><div class="b"><strong title="${esc(its.map(i=>i.name).join(", "))}">${esc(its[0].name)}${its.length>1?` 외 ${its.length-1}`:""}</strong><span class="num"><i class="dot" style="--c:${st[2]}"></i>${st[1]} · ${fmt(sumQ(its))}개</span></div></div>`}).join("");
   }
 
-  const fil=sorted.filter(i=>(!fs||i.status===fs)&&(!fv||i.vendor===fv)&&(!q||[i.name,i.grade,i.cat,i.vendor,i.memo,i.pack,...(i.vars||[]).map(v=>v.n)].join(" ").toLowerCase().includes(q)));
+  const fil=sorted.filter(i=>(!fs||(fs==="notyet"?!isOrd(i):i.status===fs))&&(!fv||i.vendor===fv)&&(!q||[i.name,i.grade,i.cat,i.vendor,i.memo,i.pack,...(i.vars||[]).map(v=>v.n)].join(" ").toLowerCase().includes(q)));
   const rows=fil.map(i=>{const s=SC[i.status]||SC.plan;return `<tr>
     ${p?"":`<td><span style="display:inline-flex;align-items:center;gap:7px;white-space:nowrap"><i class="dot" style="--c:${color(ipOf(i.ipId)?.color)};border-radius:2px"></i>${esc(ipOf(i.ipId)?.name||"-")}</span></td>`}
+    <td><label class="chk"><input type="checkbox" data-ck="${esc(i.id)}"${isOrd(i)?" checked":""} aria-label="발주 여부">${isOrd(i)?`<span>${i.order?dshort(i.order):"발주함"}</span>`:'<span class="no">미발주</span>'}</label></td>
     <td class="gr">${esc(i.grade)}</td>
     <td style="min-width:200px"><strong style="font-weight:600">${esc(i.name)}</strong>${i.cat&&i.cat!==i.name?` <span style="color:var(--mute);font-size:12.5px">${esc(i.cat)}</span>`:""}
       ${i.vars?.length?`<div class="vars">${i.vars.map(v=>`<span>${esc(v.n)}<b>${fmt(v.q)}</b></span>`).join("")}</div>`:""}
-      ${[i.pack,i.order&&"발주 "+dshort(i.order),i.memo].filter(Boolean).length?`<div class="sub2">${[i.pack,i.order&&"발주 "+dshort(i.order),i.memo].filter(Boolean).map(esc).join(" · ")}</div>`:""}</td>
+      ${[i.pack,i.memo].filter(Boolean).length?`<div class="sub2">${[i.pack,i.memo].filter(Boolean).map(esc).join(" · ")}</div>`:""}</td>
     <td class="n">${fmt(i.qty)}</td>
     <td class="n">${i.perBox?fmt(i.perBox):""}</td>
     <td class="n">${i.price?won(i.price):""}</td>
@@ -306,7 +331,7 @@ function render(){
     <div><span>품목</span><b>${items.length}<em>종</em></b></div>
     <div><span>총 발주 수량</span><b>${fmt(sumQ(items))}<em>개</em></b></div>
     <div>${p?`<span>1판 원가</span><b>${won(boxCost(items))}</b>`:`<span>총 발주액</span><b>${won(orderAmt(items))}</b>`}</div>
-    <div><span>입고 완료</span><b>${done}<em>/ ${items.length}</em></b></div>
+    <div><span>발주 완료</span><b class="${nOrd<items.length?"warn":""}">${nOrd}<em>/ ${items.length}</em></b></div>
     <div><span>입고 지연</span><b class="${late?"warn":""}">${late}<em>건</em></b></div>
   </div>
   <section class="sec"><h3>${p?"경품 라인업":"IP별 진행"}<small>${p?"등급순":"IP를 누르면 상세로 이동"}</small></h3>
@@ -317,12 +342,41 @@ function render(){
   <section class="sec">
     <div class="tools">
       <input id="q" type="search" placeholder="품목, 캐릭터, 업체 검색" value="${esc(q)}" aria-label="검색">
-      <select id="fs" aria-label="현황 필터"><option value="">모든 현황</option>${STATUS.map(s=>`<option value="${s[0]}"${fs===s[0]?" selected":""}>${s[1]}</option>`).join("")}</select>
+      <select id="fs" aria-label="현황 필터"><option value="">모든 현황</option><option value="notyet"${fs==="notyet"?" selected":""}>미발주만</option>${STATUS.map(s=>`<option value="${s[0]}"${fs===s[0]?" selected":""}>${s[1]}</option>`).join("")}</select>
       <select id="fv" aria-label="업체 필터"><option value="">모든 업체</option>${vendors.map(v=>`<option${fv===v?" selected":""}>${esc(v)}</option>`).join("")}</select>
       <button class="pri" id="addItem">+ 품목 추가</button>
     </div>
-    <div class="tbl scroll"><table class="stack"><thead><tr>${p?"":"<th>IP</th>"}<th>등급</th><th>품목 · 종류별 발주 수량</th><th class="n">발주 수량</th><th class="n">1판 수량</th><th class="n">개당 가격</th><th class="n">1판 원가</th><th>발주 현황</th><th>담당업체</th><th>입고일</th><th></th></tr></thead>
-    <tbody>${rows||`<tr><td colspan="12" class="empty">${items.length?"조건에 맞는 품목이 없어요":"아직 품목이 없어요. ‘+ 품목 추가’로 시작하세요"}</td></tr>`}</tbody></table></div>
+    <div class="tbl scroll"><table class="stack"><thead><tr>${p?"":"<th>IP</th>"}<th>발주</th><th>등급</th><th>품목 · 종류별 발주 수량</th><th class="n">발주 수량</th><th class="n">1판 수량</th><th class="n">개당 가격</th><th class="n">1판 원가</th><th>발주 현황</th><th>담당업체</th><th>입고일</th><th></th></tr></thead>
+    <tbody>${rows||`<tr><td colspan="13" class="empty">${items.length?"조건에 맞는 품목이 없어요":"아직 품목이 없어요. ‘+ 품목 추가’로 시작하세요"}</td></tr>`}</tbody></table></div>
+  </section>`;
+}
+
+function renderVendors(){
+  const all=S.items,groups={};
+  for(const i of all)(groups[i.vendor||""]??=[]).push(i);
+  const names=Object.keys(groups).sort((a,b)=>(!a)-(!b)||orderAmt(groups[b])-orderAmt(groups[a])||a.localeCompare(b));
+  const ips=S.ips.filter(ip=>all.some(i=>i.ipId===ip.id));
+  const nNo=all.filter(i=>!isOrd(i)).length,wait=all.filter(i=>i.status!=="done").length;
+  const rows=names.map(v=>{
+    const its=groups[v],no=its.filter(i=>!isOrd(i)).length;
+    const nx=its.filter(i=>i.status!=="done"&&i.arrive).map(i=>i.arrive).sort()[0];
+    const works=new Set(its.map(i=>i.ipId)).size;
+    const cells=ips.map(ip=>{const c=its.filter(i=>i.ipId===ip.id).sort((a,b)=>GRADE_ORDER(a.grade)-GRADE_ORDER(b.grade));
+      return `<td>${c.length?c.map(i=>`<button class="chip${isOrd(i)?"":" no"}" data-ed="${esc(i.id)}" title="${esc(i.name)} · ${esc((SC[i.status]||SC.plan)[1])}"><i class="dot" style="--c:${isOrd(i)?(SC[i.status]||SC.plan)[2]:"var(--red)"}"></i><b>${esc(i.grade.replace(/상$/,"").replace("라스트원","Last"))}</b>${esc(i.name)}<small class="num">${fmt(i.qty)}</small></button>`).join(""):'<span class="none">—</span>'}</td>`}).join("");
+    return `<tr><td>${v?`<button class="vn" data-vend="${esc(v)}">${esc(v)}</button>`:'<strong style="color:var(--mute)">업체 미정</strong>'}
+      <div class="vs num">작품 ${works}개 · 품목 ${its.length}개 · ${fmt(sumQ(its))}개<br>발주액 ${won(orderAmt(its))}${nx?`<br>다음 입고 ${dshort(nx)}`:""}${no?`<br><span style="color:var(--red);font-weight:600">미발주 ${no}건</span>`:""}</div></td>${cells}</tr>`}).join("");
+  $("main").innerHTML=`
+  <div class="head"><div><h2>업체별 정리</h2><p class="meta"><span>어떤 업체와 어떤 작품의 어떤 품목을 함께 했는지 한 표로 봐요</span></p></div></div>
+  <div class="kpi kpi4 num">
+    <div><span>거래 업체</span><b>${names.filter(Boolean).length}<em>곳</em></b></div>
+    <div><span>총 발주액</span><b>${won(orderAmt(all))}</b></div>
+    <div><span>미발주 품목</span><b class="${nNo?"warn":""}">${nNo}<em>건</em></b></div>
+    <div><span>입고 대기</span><b>${wait}<em>건</em></b></div>
+  </div>
+  <section class="sec"><h3>업체 × 작품<small>품목을 누르면 수정, 업체명을 누르면 그 업체 품목만 모아 봐요</small></h3>
+    <div class="legend" style="margin:0 0 12px"><div><i class="dot" style="--c:#3b82f6"></i>발주함 (색은 현재 단계)</div><div><i class="dot" style="--c:var(--red)"></i>미발주</div></div>
+    <div class="tbl scroll"><table class="mx"><thead><tr><th>업체</th>${ips.map(ip=>`<th><span style="display:inline-flex;align-items:center;gap:7px"><i class="dot" style="--c:${color(ip.color)};border-radius:2px"></i>${esc(ip.name)}</span></th>`).join("")}</tr></thead>
+    <tbody>${rows||`<tr><td colspan="${ips.length+1}" class="empty">아직 업체가 지정된 품목이 없어요</td></tr>`}</tbody></table></div>
   </section>`;
 }
 
@@ -368,6 +422,7 @@ $("undo").addEventListener("click",async()=>{
 
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.vend!==undefined){sel="all";fv=t.dataset.vend;q="";fs="";render();scrollTo({top:0});return}
   if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";render();scrollTo({top:0});return}
   if(t.id==="addItem")return openItem();
   if(t.id==="editIp")return openIp();
@@ -387,7 +442,10 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   if(e.target.id==="fs"){fs=e.target.value;render()}
   if(e.target.id==="fv"){fv=e.target.value;render()}
-  if(e.target.dataset.st){const it=S.items.find(i=>i.id===e.target.dataset.st);if(it){const o={...it,status:e.target.value,updated:Date.now()};if(o.status==="done"&&!o.arrive)o.arrive=today();put("items",o)}}
+  if(e.target.dataset.ck){const it=S.items.find(i=>i.id===e.target.dataset.ck);if(it){const on=e.target.checked,o={...it,updated:Date.now()};
+    if(on){o.status="ordered";if(!o.order)o.order=today()}else{o.status="plan";o.order=""}
+    lastDel={items:[it]};put("items",o);toast(on?`‘${it.name}’ 발주 완료로 체크했어요`:`‘${it.name}’을(를) 미발주로 바꿨어요`,true)}}
+  if(e.target.dataset.st){const it=S.items.find(i=>i.id===e.target.dataset.st);if(it){const o={...it,status:e.target.value,updated:Date.now()};if(o.status==="done"&&!o.arrive)o.arrive=today();if(isOrd(o)&&!o.order)o.order=today();put("items",o)}}
 });
 
 /* ---------- boot ---------- */
