@@ -57,6 +57,9 @@ main{padding:32px clamp(16px,3vw,40px) 60px;max-width:1240px;width:100%}
 .kpi span{display:block;font-size:13px;color:var(--mute)}
 .kpi b{display:block;font-size:26px;font-weight:600;letter-spacing:-.03em;margin-top:2px}
 .kpi b.warn{color:var(--red)}.kpi4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kh{display:flex;align-items:baseline;gap:8px;margin-top:28px;font-size:13px;font-weight:600}.kh small{font-weight:400;color:var(--mute)}.kh+.kpi{margin-top:8px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--line);color:var(--mute);margin-inline-start:6px;vertical-align:1px}
+.tk.dim{opacity:.55}
 .kpi em{font-style:normal;font-size:13px;color:var(--mute);font-weight:400;margin-inline-start:3px}
 
 .sec{margin-top:36px}
@@ -305,6 +308,7 @@ const imgSrc=v=>v&&v.imgId?"/_blob/"+encodeURIComponent(v.imgId):(v&&typeof v.im
 const isPlanIp=p=>p&&p.stage==="plan";
 const isSold=p=>p&&p.stage==="soldout";
 const actIds=()=>new Set(S.ips.filter(p=>!isPlanIp(p)&&!isSold(p)).map(p=>p.id));
+const stgOf=p=>isPlanIp(p)?"plan":isSold(p)?"sold":"active",STG={active:"진행",plan:"예정",sold:"품절"};
 const histIds=()=>new Set(S.ips.filter(p=>!isPlanIp(p)).map(p=>p.id));
 let soldOpen=false;
 const stLabel=(i,k)=>{const r=+i.round||1,st=k||i.status||"plan";return (r>1&&["ordered","prod","done"].includes(st)?r+"차 ":"")+(SC[st]||SC.plan)[1]};
@@ -320,7 +324,7 @@ const dsnHtml=p=>{const d=dsOf(p);return `<div class="dsn">디자인 담당 ${p.
 const isOrd=i=>["ordered","prod","done"].includes(i.status);
 const color=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#c8102e";
 
-let S={ips:[],items:[]},db=null,sel="all",q="",fs="",fv="",editing=null,lastDel=null,loaded=false;
+let S={ips:[],items:[]},db=null,sel="all",q="",fs="",fv="",fg="",editing=null,lastDel=null,loaded=false;
 
 function sample(){
   const a=uid()+"a",b=uid()+"b";
@@ -385,15 +389,16 @@ function render(){
   if(sel==="vendors")return renderVendors();
   const p=sel==="all"?null:ipOf(sel);
   if(isPlanIp(p))return renderPlan(p);
-  const items=sel==="all"?all:S.items.filter(i=>i.ipId===sel);
-  const nOrd=items.filter(isOrd).length,late=items.filter(isLate).length;
+  const everything=S.items.filter(i=>ipOf(i.ipId));
+  const items=sel==="all"?everything:S.items.filter(i=>i.ipId===sel);
+  const kSet=p?items:all,kOrd=kSet.filter(isOrd).length,kN=kSet.length,kLate=kSet.filter(isLate).length;
   const byStatus=STATUS.map(s=>[s,items.filter(i=>(i.status||"plan")===s[0]).length]);
   const sorted=[...items].sort((a,b)=>(sel==="all"?(ipOf(a.ipId)?.name||"").localeCompare(ipOf(b.ipId)?.name||""):0)||GRADE_ORDER(a.grade)-GRADE_ORDER(b.grade)||a.name.localeCompare(b.name));
 
   let strip;
   if(!p){
-    strip=actIps.map(ip=>{const its=all.filter(i=>i.ipId===ip.id),d=its.filter(i=>i.status==="done").length,pct=its.length?Math.round(d/its.length*100):0;
-      return `<button class="tk" data-sel="${esc(ip.id)}" style="--c:${color(ip.color)};padding:0;border:0;text-align:start;min-height:0;width:100%"><div class="g long">${esc(ip.name)}</div><div class="b"><strong>${its.length}개 품목 · ${fmt(sumQ(its))}개</strong><span class="num">${boxCost(its)?"1판 "+won(boxCost(its))+" · ":""}입고 ${pct}%</span></div></button>`}).join("");
+    strip=[...actIps,...planIps,...soldIps].map(ip=>{const its=everything.filter(i=>i.ipId===ip.id),sg=stgOf(ip),d=its.filter(i=>i.status==="done").length,pct=its.length?Math.round(d/its.length*100):0;
+      return `<button class="tk${sg==="sold"?" dim":""}" data-sel="${esc(ip.id)}" style="--c:${color(ip.color)};padding:0;border:0;text-align:start;min-height:0;width:100%"><div class="g long">${esc(ip.name)}</div><div class="b"><strong>${STG[sg]} · ${its.length}개 품목</strong><span class="num">${sg==="plan"?(boxCost(its)?"예상 1판 "+won(boxCost(its)):"기획 중"):fmt(sumQ(its))+"개 · 입고 "+pct+"%"}</span></div></button>`}).join("");
   }else{
     const groups={};for(const it of sorted)(groups[it.grade]??=[]).push(it);
     strip=Object.entries(groups).sort((a,b)=>GRADE_ORDER(a[0])-GRADE_ORDER(b[0])).map(([g,its])=>{
@@ -401,9 +406,9 @@ function render(){
       return `<div class="tk${last?" last":""}"><div class="g${lbl.length>2?" long":""}">${last?"LAST<br>ONE":esc(lbl)}</div><div class="b"><strong title="${esc(its.map(i=>i.name).join(", "))}">${esc(its[0].name)}${its.length>1?` 외 ${its.length-1}`:""}</strong><span class="num"><i class="dot" style="--c:${st[2]}"></i>${esc(stLabel(its[0]))} · ${fmt(sumQ(its))}개</span></div></div>`}).join("");
   }
 
-  const fil=sorted.filter(i=>(!fs||(fs==="notyet"?!isOrd(i):i.status===fs))&&(!fv||i.vendor===fv)&&(!q||[i.name,i.grade,i.cat,i.vendor,i.memo,i.pack,...(i.vars||[]).map(v=>v.n)].join(" ").toLowerCase().includes(q)));
+  const fil=sorted.filter(i=>(p||!fg||stgOf(ipOf(i.ipId))===fg)&&(!fs||(fs==="notyet"?!isOrd(i):i.status===fs))&&(!fv||i.vendor===fv)&&(!q||[i.name,i.grade,i.cat,i.vendor,i.memo,i.pack,...(i.vars||[]).map(v=>v.n)].join(" ").toLowerCase().includes(q)));
   const rows=fil.map(i=>{const s=SC[i.status]||SC.plan;return `<tr>
-    ${p?"":`<td><span style="display:inline-flex;align-items:center;gap:7px;white-space:nowrap"><i class="dot" style="--c:${color(ipOf(i.ipId)?.color)};border-radius:2px"></i>${esc(ipOf(i.ipId)?.name||"-")}</span></td>`}
+    ${p?"":`<td><span style="display:inline-flex;align-items:center;gap:7px;white-space:nowrap"><i class="dot" style="--c:${color(ipOf(i.ipId)?.color)};border-radius:2px"></i>${esc(ipOf(i.ipId)?.name||"-")}${stgOf(ipOf(i.ipId))!=="active"?`<span class="tag">${STG[stgOf(ipOf(i.ipId))]}</span>`:""}</span></td>`}
     <td><label class="chk"><input type="checkbox" data-ck="${esc(i.id)}"${isOrd(i)?" checked":""} aria-label="발주 여부">${isOrd(i)?`<span>${i.order?dshort(i.order):"발주함"}</span>`:'<span class="no">미발주</span>'}</label></td>
     <td class="gr">${esc(i.grade)}</td>
     <td style="min-width:200px"><strong style="font-weight:600">${esc(i.name)}</strong>${i.cat&&i.cat!==i.name?` <span style="color:var(--mute);font-size:12.5px">${esc(i.cat)}</span>`:""}
@@ -418,16 +423,25 @@ function render(){
     <td class="d">${dshort(i.arrive)}${isLate(i)?'<span class="late">지연</span>':""}</td>
     <td class="ra"><button data-ed="${esc(i.id)}">수정</button><button data-del="${esc(i.id)}">삭제</button></td></tr>`}).join("");
 
-  const meta=p?[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean):[`진행 IP ${actIps.length}개`];
+  const meta=p?[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean):[`진행 IP ${actIps.length}개`,`예정 IP ${planIps.length}개`,`품절 IP ${soldIps.length}개`];
   $("main").innerHTML=`
   <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?`<span class="badge">${isSold(p)?"품절":"진행"}</span>`:""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
     <div class="act">${p?`<button id="editIp">IP 정보</button>${isSold(p)?'<button id="toActive">진행 IP로 되돌리기</button>':'<button id="toSold">품절 처리</button>'}<button class="ghost" id="delIp">IP 삭제</button>`:""}</div></div>
+  ${p?"":(()=>{const e=everything,eo=e.filter(isOrd).length;return `<div class="kh">전체 합계<small>진행 · 예정 · 품절 IP 모두</small></div>
   <div class="kpi num">
-    <div><span>품목</span><b>${items.length}<em>종</em></b></div>
-    <div><span>총 발주 수량</span><b>${fmt(sumQ(items))}<em>개</em></b></div>
-    <div>${p?`<span>1판 원가</span><b>${won(boxCost(items))}</b>`:`<span>총 발주액</span><b>${won(orderAmt(items))}</b>`}</div>
-    <div><span>발주 완료</span><b class="${nOrd<items.length?"warn":""}">${nOrd}<em>/ ${items.length}</em></b></div>
-    <div><span>입고 지연</span><b class="${late?"warn":""}">${late}<em>건</em></b></div>
+    <div><span>IP</span><b>${S.ips.length}<em>개</em></b></div>
+    <div><span>품목</span><b>${e.length}<em>종</em></b></div>
+    <div><span>총 발주 수량</span><b>${fmt(sumQ(e))}<em>개</em></b></div>
+    <div><span>총 발주액</span><b>${won(orderAmt(e))}</b></div>
+    <div><span>발주 완료</span><b>${eo}<em>/ ${e.length}</em></b></div>
+  </div>
+  <div class="kh">진행 IP<small>현재 진행 중인 ${actIps.length}개 작품만</small></div>`})()}
+  <div class="kpi num">
+    <div><span>품목</span><b>${(p?items:all).length}<em>종</em></b></div>
+    <div><span>총 발주 수량</span><b>${fmt(sumQ(p?items:all))}<em>개</em></b></div>
+    <div>${p?`<span>1판 원가</span><b>${won(boxCost(items))}</b>`:`<span>총 발주액</span><b>${won(orderAmt(all))}</b>`}</div>
+    <div><span>발주 완료</span><b class="${kOrd<kN?"warn":""}">${kOrd}<em>/ ${kN}</em></b></div>
+    <div><span>입고 지연</span><b class="${kLate?"warn":""}">${kLate}<em>건</em></b></div>
   </div>
   <section class="sec"><h3>${p?"경품 라인업":"IP별 진행"}<small>${p?"등급순":"IP를 누르면 상세로 이동"}</small></h3>
     <div class="strip">${strip||'<p class="empty" style="grid-column:1/-1;padding:24px">품목을 추가하면 등급별 티켓이 채워져요</p>'}</div></section>
@@ -437,6 +451,7 @@ function render(){
   <section class="sec">
     <div class="tools">
       <input id="q" type="search" placeholder="품목, 캐릭터, 업체 검색" value="${esc(q)}" aria-label="검색">
+      ${p?"":`<select id="fg" aria-label="IP 구분 필터"><option value="">모든 IP</option>${["active","plan","sold"].map(k=>`<option value="${k}"${fg===k?" selected":""}>${STG[k]} IP</option>`).join("")}</select>`}
       <select id="fs" aria-label="현황 필터"><option value="">모든 현황</option><option value="notyet"${fs==="notyet"?" selected":""}>미발주만</option>${STATUS.map(s=>`<option value="${s[0]}"${fs===s[0]?" selected":""}>${s[1]}</option>`).join("")}</select>
       <select id="fv" aria-label="업체 필터"><option value="">모든 업체</option>${vendors.map(v=>`<option${fv===v?" selected":""}>${esc(v)}</option>`).join("")}</select>
       <button class="pri" id="addItem">+ 품목 추가</button>
@@ -607,8 +622,8 @@ $("undo").addEventListener("click",async()=>{
 
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.dataset.vend!==undefined){sel="all";fv=t.dataset.vend;q="";fs="";render();scrollTo({top:0});return}
-  if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";render();scrollTo({top:0});return}
+  if(t.dataset.vend!==undefined){sel="all";fv=t.dataset.vend;q="";fs="";fg="";render();scrollTo({top:0});return}
+  if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";fg="";render();scrollTo({top:0});return}
   if(t.id==="addItem")return openItem();
   if(t.dataset.ch)return openChar(t.dataset.ch,+t.dataset.k);
   if(t.dataset.mv)return moveIp(t.dataset.mv,+t.dataset.d);
@@ -632,6 +647,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   if(e.target.id==="fs"){fs=e.target.value;render()}
+  if(e.target.id==="fg"){fg=e.target.value;render()}
   if(e.target.id==="fv"){fv=e.target.value;render()}
   if(e.target.dataset.dst){const p=ipOf(e.target.dataset.dst);if(p){put("ips",{...p,dstatus:e.target.value});toast(`‘${p.name}’ 디자인 ${DSC[e.target.value][1]}(으)로 바꿨어요`)}}
   if(e.target.dataset.ck){const it=S.items.find(i=>i.id===e.target.dataset.ck);if(it){const on=e.target.checked,o={...it,updated:Date.now()};
