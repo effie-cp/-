@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>이치방쿠지 상품 기획</title>
-<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 진행 IP와 예정 IP를 나눠 관리하고, 예정 IP에는 품목별 캐릭터 이미지를 올립니다. 품목마다 발주 여부를 체크하고, 업체×작품 표로 어떤 업체와 어떤 작업을 했는지 한눈에 봅니다. 흰 바탕에 얇은 선, 절취선 경품 티켓 카드가 있는 깔끔한 재고·생산 관리 화면입니다.">
+<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 진행 IP와 예정 IP를 나눠 관리하고, 예정 IP는 발매 우선순위대로 번호를 매겨 끌어다 놓아 순서를 바꾸고, 품목별 캐릭터 이미지를 올립니다. 품목마다 발주 여부를 체크하고, 업체×작품 표로 어떤 업체와 어떤 작업을 했는지 한눈에 봅니다. 흰 바탕에 얇은 선, 절취선 경품 티켓 카드가 있는 깔끔한 재고·생산 관리 화면입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /* VOICE: 조용하고 정확한 실무 도구 — 장식 대신 여백과 정렬
@@ -146,6 +146,19 @@ button.ch:hover{background:none}
 .chprev img{width:100%;height:100%;object-fit:cover}
 .blink{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13.5px;font-weight:600;color:var(--ink);text-decoration:none;padding:6px 12px 6px 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line2);background:var(--panel)}
 .blink:hover{background:var(--hover)}.blink svg{flex:none}
+.ph{display:flex;align-items:center;gap:6px;padding:0 4px 8px 10px!important}
+.ph button{margin-inline-start:auto;min-height:28px;padding:0 9px;font-size:12px;border-color:transparent;background:transparent;color:var(--sub)}
+.ph button:hover{background:var(--sel)}.ph button.on{background:var(--ink);color:var(--panel)}
+.rk{flex:none;min-width:20px;height:20px;border-radius:5px;background:var(--sel);color:var(--sub);font-size:11.5px;font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.ipl button[aria-current=true] .rk{background:var(--ink);color:var(--panel)}
+#ipl2 li{position:relative;display:flex;align-items:center;gap:2px}
+#ipl2 li>button[data-sel]{flex:1;min-width:0}
+#ipl2 li.dragging{opacity:.4}
+#ipl2 li.over-top::before,#ipl2 li.over-bot::after{content:"";position:absolute;left:6px;right:6px;height:2px;background:var(--red);border-radius:2px}
+#ipl2 li.over-top::before{top:-2px}#ipl2 li.over-bot::after{bottom:-2px}
+#ipl2 li[draggable=true]{cursor:grab}
+.ipl .mv{flex:none;width:28px!important;min-height:30px!important;padding:0!important;border:0!important;background:transparent!important;color:var(--sub);font-size:14px;justify-content:center}
+.ipl .mv:hover{background:var(--sel)!important}.ipl .mv:disabled{opacity:.25;cursor:default}
 .empty{padding:56px 16px;text-align:center;color:var(--mute)}
 .empty h2{font-size:22px;color:var(--ink);margin-bottom:6px}.empty button{margin-top:16px}
 
@@ -180,7 +193,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
     <ul class="ipl" id="nav" style="margin-bottom:18px"></ul>
     <h2>진행 IP</h2>
     <ul class="ipl" id="ipl" style="margin-bottom:18px"></ul>
-    <h2>예정 IP</h2>
+    <h2 class="ph">예정 IP <span style="font-weight:400">· 발매 우선순위</span><button type="button" id="reord" title="순서 바꾸기">순서 편집</button></h2>
     <ul class="ipl" id="ipl2"></ul>
     <form class="addip" id="addip">
       <input id="ipname" placeholder="새 IP 이름" required maxlength="40" aria-label="새 IP 이름">
@@ -284,6 +297,7 @@ const stLabel=(i,k)=>{const r=+i.round||1,st=k||i.status||"plan";return (r>1&&["
 const BEACON=id=>"https://beacon.wrtn.club/#/stories/"+id+"/show";
 const normLink=v=>{v=(v||"").trim();if(/^[0-9a-f]{24}$/i.test(v))return BEACON(v);return /^https:\/\/\S+$/.test(v)?v:""};
 const linkHtml=p=>{const u=normLink(p&&p.link);return u?`<a class="blink" href="${esc(u)}" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M12 9.5V13H3V4h3.5"/></svg>비컨에서 작품 이미지 보기</a>`:""};
+const planSorted=()=>S.ips.filter(isPlanIp).sort((a,b)=>(a.order??1e9)-(b.order??1e9)||a.name.localeCompare(b.name));
 const isOrd=i=>["ordered","prod","done"].includes(i.status);
 const color=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#c8102e";
 
@@ -330,11 +344,12 @@ const sumQ=a=>a.reduce((s,i)=>s+(+i.qty||0),0);
 
 function render(){
   if(sel!=="all"&&sel!=="vendors"&&!ipOf(sel))sel="all";
-  const AI=actIds(),all=S.items.filter(i=>AI.has(i.ipId)),actIps=S.ips.filter(p=>!isPlanIp(p)),planIps=S.ips.filter(isPlanIp);
+  const AI=actIds(),all=S.items.filter(i=>AI.has(i.ipId)),actIps=S.ips.filter(p=>!isPlanIp(p)),planIps=planSorted();
   const nVend=new Set(all.map(i=>i.vendor).filter(Boolean)).size,nNo=all.filter(i=>!isOrd(i)).length;
   $("nav").innerHTML=`<li><button data-sel="all" aria-current="${sel==="all"}"><i style="background:var(--mute)"></i>전체 품목<small class="num">${nNo?`<span style="color:var(--red)">미발주 ${nNo}</span> · `:""}${all.length}</small></button></li>
     <li><button data-sel="vendors" aria-current="${sel==="vendors"}"><i style="background:var(--mute);border-radius:50%"></i>업체별 정리<small class="num">${nVend}곳</small></button></li>`;
-  $("ipl2").innerHTML=planIps.length?planIps.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><i style="background:${color(p.color)};opacity:.55"></i>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join(""):'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">기획 중인 IP를 추가해 보세요</li>';
+  $("reord").classList.toggle("on",reorder);$("reord").textContent=reorder?"완료":"순서 편집";$("reord").style.display=planIps.length>1?"":"none";
+  $("ipl2").innerHTML=planIps.length?planIps.map((p,n)=>`<li data-pid="${esc(p.id)}"${reorder?' draggable="true"':""}><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><span class="rk">${n+1}</span>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button>${reorder?`<button class="mv" data-mv="${esc(p.id)}" data-d="-1" aria-label="위로"${n===0?" disabled":""}>↑</button><button class="mv" data-mv="${esc(p.id)}" data-d="1" aria-label="아래로"${n===planIps.length-1?" disabled":""}>↓</button>`:""}</li>`).join(""):'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">기획 중인 IP를 추가해 보세요</li>';
   $("ipl").innerHTML=actIps.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><i style="background:${color(p.color)}"></i>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join("")||'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">진행 중인 IP가 없어요</li>';
   $("cats").innerHTML=[...new Set(["피규어","아크릴","타올","키링","문구","식기","인형",...all.map(i=>i.cat).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join("");
   const vendors=[...new Set(all.map(i=>i.vendor).filter(Boolean))].sort();
@@ -419,7 +434,7 @@ function renderPlan(p){
       <span class="ra"><button data-ed="${esc(i.id)}">수정</button><button data-del="${esc(i.id)}">삭제</button></span></header>
       <div class="chars">${tiles}<button class="ch add" data-ch="${esc(i.id)}" data-k="-1"><div class="im">+ 캐릭터<br>추가</div></button></div></article>`}).join("");
   $("main").innerHTML=`
-  <div class="head"><div><h2>${esc(p.name)}<span class="badge">예정</span></h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")}</p>${linkHtml(p)}</div>
+  <div class="head"><div><h2>${esc(p.name)}<span class="badge">예정 · 우선순위 ${planSorted().findIndex(x=>x.id===p.id)+1}번</span></h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")}</p>${linkHtml(p)}</div>
     <div class="act"><button id="editIp">IP 정보</button><button id="toActive">진행 IP로 전환</button><button class="ghost" id="delIp">IP 삭제</button></div></div>
   <div class="kpi kpi4 num">
     <div><span>품목</span><b>${its.length}<em>종</em></b></div>
@@ -430,6 +445,18 @@ function renderPlan(p){
   <section class="sec"><div class="tools" style="margin-bottom:12px"><h3 style="margin:0;font-size:14px">품목 라인업 <small style="color:var(--mute);font-weight:400">캐릭터 칸을 눌러 이미지를 올리거나, 이미지 파일을 칸에 끌어다 놓으세요</small></h3><button class="pri" id="addItem">+ 품목 추가</button></div>
     <div class="plan">${cards||'<div class="pc empty">아직 품목이 없어요. ‘+ 품목 추가’로 기획을 시작하세요</div>'}</div></section>`;
 }
+
+/* ---------- plan IP priority ---------- */
+let reorder=false,dragPid=null;
+function applyOrder(ids){ids.forEach((id,n)=>{const p=ipOf(id);if(p&&p.order!==n+1)put("ips",{...p,order:n+1})})}
+function moveIp(id,d){const ids=planSorted().map(p=>p.id),i=ids.indexOf(id),j=i+d;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];applyOrder(ids)}
+$("reord").addEventListener("click",()=>{reorder=!reorder;render();if(reorder)toast("끌어다 놓거나 ↑↓로 순서를 바꾸세요")});
+$("ipl2").addEventListener("dragstart",e=>{const li=e.target.closest("li[data-pid]");if(!li||!reorder)return;dragPid=li.dataset.pid;li.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragPid)});
+$("ipl2").addEventListener("dragover",e=>{const li=e.target.closest("li[data-pid]");if(!li||!dragPid)return;e.preventDefault();e.stopPropagation();const r=li.getBoundingClientRect(),top=e.clientY<r.top+r.height/2;
+  $("ipl2").querySelectorAll(".over-top,.over-bot").forEach(x=>x.classList.remove("over-top","over-bot"));if(li.dataset.pid!==dragPid)li.classList.add(top?"over-top":"over-bot")});
+$("ipl2").addEventListener("drop",e=>{const li=e.target.closest("li[data-pid]");if(!li||!dragPid)return;e.preventDefault();e.stopPropagation();
+  const r=li.getBoundingClientRect(),top=e.clientY<r.top+r.height/2,ids=planSorted().map(p=>p.id).filter(x=>x!==dragPid);let k=ids.indexOf(li.dataset.pid);if(k<0)return;if(!top)k++;ids.splice(k,0,dragPid);dragPid=null;applyOrder(ids);render()});
+$("ipl2").addEventListener("dragend",()=>{dragPid=null;$("ipl2").querySelectorAll(".dragging,.over-top,.over-bot").forEach(x=>x.classList.remove("dragging","over-top","over-bot"))});
 
 /* ---------- character images ---------- */
 let assets=null,chCtx=null;
@@ -547,7 +574,7 @@ document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",
 $("addip").addEventListener("submit",e=>{
   e.preventDefault();const n=$("ipname").value.trim();if(!n)return;
   if(S.ips.some(p=>p.name===n)){toast("이미 있는 IP예요");return}
-  const st=$("ipstage").value==="active"?"active":"plan";const p={id:uid(),name:n,licensor:"",release:"",color:PALETTE[S.ips.length%PALETTE.length],memo:"",boxes:30,stage:st};
+  const st=$("ipstage").value==="active"?"active":"plan";const p={id:uid(),name:n,licensor:"",release:"",color:PALETTE[S.ips.length%PALETTE.length],memo:"",boxes:30,stage:st};if(st==="plan")p.order=Math.max(0,...S.ips.filter(isPlanIp).map(x=>+x.order||0),S.ips.filter(isPlanIp).length)+1;
   $("ipname").value="";sel=p.id;put("ips",p);toast(`‘${n}’을(를) ${st==="plan"?"예정":"진행"} IP로 추가했어요`);
 });
 $("undo").addEventListener("click",async()=>{
@@ -561,6 +588,7 @@ document.addEventListener("click",async e=>{
   if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";render();scrollTo({top:0});return}
   if(t.id==="addItem")return openItem();
   if(t.dataset.ch)return openChar(t.dataset.ch,+t.dataset.k);
+  if(t.dataset.mv)return moveIp(t.dataset.mv,+t.dataset.d);
   if(t.id==="toActive"){const p=ipOf(sel);if(p){put("ips",{...p,stage:"active"});toast(`‘${p.name}’을(를) 진행 IP로 옮겼어요`)}return}
   if(t.id==="editIp")return openIp();
   if(t.id==="seed"){const s=sample();for(const p of s.ips)await put("ips",p);for(const i of s.items)await put("items",i);return}
