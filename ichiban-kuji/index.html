@@ -130,7 +130,6 @@ td.gr{font-weight:700;white-space:nowrap}
 .gb2{min-width:40px;height:28px;padding:0 9px;border-radius:6px;background:var(--sel);display:grid;place-items:center;font-weight:800;font-size:13px}
 .gb2.last{background:#18181b;color:var(--gold)}
 .pc h4{margin:0;font-size:16px;font-weight:700}
-.ds{font-size:12.5px;font-weight:400;color:var(--mute);margin-inline-start:6px}
 .pc .info{color:var(--mute);font-size:13px}
 .pc header .ra{margin-inline-start:auto}
 .chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
@@ -222,7 +221,6 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
     <label>등급<input id="f_grade" list="grades" required placeholder="A상"></label>
   </div>
   <label>상품명<input id="f_name" required maxlength="80" placeholder="예: 루피 피규어 기어5"></label>
-  <label>품목 설명 <span style="font-weight:400;color:var(--mute)">상품명 옆에 작게 표시돼요</span><input id="f_desc" maxlength="80" placeholder="예: 400×900mm, 고무 바닥"></label>
   <div class="grid2">
     <label>품목 종류<input id="f_cat" list="cats" placeholder="피규어"></label>
     <label>발주 수량(개)<input id="f_qty" type="number" min="0" step="1"></label>
@@ -408,12 +406,12 @@ function render(){
       return `<div class="tk${last?" last":""}"><div class="g${lbl.length>2?" long":""}">${last?"LAST<br>ONE":esc(lbl)}</div><div class="b"><strong title="${esc(its.map(i=>i.name).join(", "))}">${esc(its[0].name)}${its.length>1?` 외 ${its.length-1}`:""}</strong><span class="num"><i class="dot" style="--c:${st[2]}"></i>${esc(stLabel(its[0]))} · ${fmt(sumQ(its))}개</span></div></div>`}).join("");
   }
 
-  const fil=sorted.filter(i=>(p||!fg||stgOf(ipOf(i.ipId))===fg)&&(!fs||(fs==="notyet"?!isOrd(i):i.status===fs))&&(!fv||i.vendor===fv)&&(!q||[i.name,i.desc,i.grade,i.cat,i.vendor,i.memo,i.pack,...(i.vars||[]).map(v=>v.n)].join(" ").toLowerCase().includes(q)));
+  const fil=sorted.filter(i=>(p||!fg||stgOf(ipOf(i.ipId))===fg)&&(!fs||(fs==="notyet"?!isOrd(i):i.status===fs))&&(!fv||i.vendor===fv)&&(!q||[i.name,i.grade,i.cat,i.vendor,i.memo,i.pack,...(i.vars||[]).map(v=>v.n)].join(" ").toLowerCase().includes(q)));
   const rows=fil.map(i=>{const s=SC[i.status]||SC.plan;return `<tr>
     ${p?"":`<td><span style="display:inline-flex;align-items:center;gap:7px;white-space:nowrap"><i class="dot" style="--c:${color(ipOf(i.ipId)?.color)};border-radius:2px"></i>${esc(ipOf(i.ipId)?.name||"-")}${stgOf(ipOf(i.ipId))!=="active"?`<span class="tag">${STG[stgOf(ipOf(i.ipId))]}</span>`:""}</span></td>`}
     <td><label class="chk"><input type="checkbox" data-ck="${esc(i.id)}"${isOrd(i)?" checked":""} aria-label="발주 여부">${isOrd(i)?`<span>${i.order?dshort(i.order):"발주함"}</span>`:'<span class="no">미발주</span>'}</label></td>
     <td class="gr">${esc(i.grade)}</td>
-    <td style="min-width:200px"><strong style="font-weight:600">${esc(i.name)}</strong>${i.desc?`<span class="ds">${esc(i.desc)}</span>`:""}${i.cat&&i.cat!==i.name?` <span style="color:var(--mute);font-size:12.5px">${esc(i.cat)}</span>`:""}
+    <td style="min-width:200px"><strong style="font-weight:600">${esc(i.name)}</strong>${i.cat&&i.cat!==i.name?` <span style="color:var(--mute);font-size:12.5px">${esc(i.cat)}</span>`:""}
       ${i.vars?.length?`<div class="vars">${i.vars.map(v=>`<span>${imgSrc(v)?`<img src="${esc(imgSrc(v))}" alt="">`:""}${esc(v.n)}<b>${fmt(v.q)}</b></span>`).join("")}</div>`:""}
       ${[i.pack,i.memo].filter(Boolean).length?`<div class="sub2">${[i.pack,i.memo].filter(Boolean).map(esc).join(" · ")}</div>`:""}</td>
     <td class="n">${fmt(i.qty)}</td>
@@ -470,7 +468,7 @@ function renderPlan(p){
   const cards=its.map(i=>{const last=GRADE_ORDER(i.grade)===99;
     const info=[i.cat&&i.cat!==i.name&&esc(i.cat),i.perBox&&`1판 ${fmt(i.perBox)}개`,i.price&&`개당 ${won(i.price)}`,i.vendor&&esc(i.vendor),i.memo&&esc(i.memo)].filter(Boolean).join(" · ");
     const tiles=(i.vars||[]).map((v,k)=>{const src=imgSrc(v);return `<button class="ch" data-ch="${esc(i.id)}" data-k="${k}" title="${esc(v.n)} — 눌러서 수정, 이미지를 끌어다 놓아도 돼요"><div class="im${src?" has":""}">${src?`<img src="${esc(src)}" alt="${esc(v.n)}" loading="lazy">`:"+ 이미지"}</div><span class="nm">${esc(v.n.replace(/\s*\(([^()]+)\)$/,""))}</span>${/\(([^()]+)\)$/.test(v.n)?`<small class="sp">${esc(/\(([^()]+)\)$/.exec(v.n)[1])}</small>`:""}${v.q?`<small class="num">${fmt(v.q)}개</small>`:""}</button>`}).join("");
-    return `<article class="pc"><header><span class="gb2${last?" last":""}">${last?"LAST":esc(i.grade.replace(/상$/,""))}</span><h4>${esc(i.name)}${i.desc?`<span class="ds">${esc(i.desc)}</span>`:""}</h4>${info?`<span class="info num">${info}</span>`:""}
+    return `<article class="pc"><header><span class="gb2${last?" last":""}">${last?"LAST":esc(i.grade.replace(/상$/,""))}</span><h4>${esc(i.name)}</h4>${info?`<span class="info num">${info}</span>`:""}
       <span class="ra"><button data-ed="${esc(i.id)}">수정</button><button data-del="${esc(i.id)}">삭제</button></span></header>
       <div class="chars">${tiles}<button class="ch add" data-ch="${esc(i.id)}" data-k="-1"><div class="im">+ 캐릭터<br>추가</div></button></div></article>`}).join("");
   $("main").innerHTML=`
@@ -589,7 +587,7 @@ function openItem(it){
   $("f_ip").innerHTML=S.ips.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
   $("f_status").innerHTML=STATUS.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("");
   const v=it||{ipId:ipOf(sel)?sel:S.ips.find(p=>!isPlanIp(p))?.id||S.ips[0]?.id,grade:"",name:"",cat:"",qty:0,status:"plan",vendor:"",order:"",arrive:"",memo:""};
-  $("f_ip").value=v.ipId;$("f_grade").value=v.grade;$("f_name").value=v.name;$("f_cat").value=v.cat||"";$("f_desc").value=v.desc||"";$("f_qty").value=v.qty;
+  $("f_ip").value=v.ipId;$("f_grade").value=v.grade;$("f_name").value=v.name;$("f_cat").value=v.cat||"";$("f_qty").value=v.qty;
   $("f_status").value=v.status||"plan";$("f_vendor").value=v.vendor||"";$("f_order").value=v.order||"";$("f_arrive").value=v.arrive||"";$("f_memo").value=v.memo||"";
   $("f_per").value=v.perBox||"";$("f_price").value=v.price||"";$("f_pack").value=v.pack||"";$("f_round").value=String(Math.min(5,Math.max(1,+v.round||1)));$("f_vars").value=(v.vars||[]).map(x=>x.n+" "+x.q).join("\n");
   $("dlgItem").showModal();$("f_grade").focus();
@@ -600,7 +598,7 @@ let tt;function toast(msg,undo){$("toastT").textContent=msg;$("undo").style.disp
 
 $("fItem").addEventListener("submit",e=>{
   e.preventDefault();
-  const o={id:editing?.id||uid(),ipId:$("f_ip").value,grade:$("f_grade").value.trim(),name:$("f_name").value.trim(),cat:$("f_cat").value.trim(),desc:$("f_desc").value.trim(),
+  const o={id:editing?.id||uid(),ipId:$("f_ip").value,grade:$("f_grade").value.trim(),name:$("f_name").value.trim(),cat:$("f_cat").value.trim(),
     qty:Math.max(0,parseInt($("f_qty").value,10)||0),status:$("f_status").value,vendor:$("f_vendor").value.trim(),order:$("f_order").value,arrive:$("f_arrive").value,memo:$("f_memo").value.trim(),perBox:parseInt($("f_per").value,10)||0,price:parseFloat($("f_price").value)||0,pack:$("f_pack").value.trim(),round:parseInt($("f_round").value,10)||1,vars:parseVars($("f_vars").value).map(nv=>{const old=(editing?.vars||[]).find(x=>x.n===nv.n);return old?{...old,...nv}:nv}),updated:Date.now()};
   $("dlgItem").close();put("items",o);toast(editing?"품목을 수정했어요":"품목을 추가했어요");
 });
