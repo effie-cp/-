@@ -294,7 +294,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
 {
 const STATUS=[["plan","기획","#a1a1aa"],["sample","샘플 검수","#8b5cf6"],["ordered","발주 완료","#3b82f6"],["prod","생산 중","#f59e0b"],["done","입고 완료","#10b981"]];
 const SC=Object.fromEntries(STATUS.map(s=>[s[0],s]));
-const GRADE_ORDER=g=>{if(/라스트|last/i.test(g))return 99;const m=/^([A-Z])/i.exec(g);return m?m[1].toUpperCase().charCodeAt(0)-64:50};
+const GRADE_ORDER=g=>{if(/라스트|last/i.test(g))return 0;const m=/^([A-Z])/i.exec(g);return m?m[1].toUpperCase().charCodeAt(0)-64:50};
 const PALETTE=["#c8102e","#2f5bd3","#d97706","#15803d","#7c3aed","#db2777","#0e7490"];
 const LS="kuji-planner-v1";
 const $=id=>document.getElementById(id);
@@ -405,7 +405,7 @@ function render(){
   }else{
     const groups={};for(const it of sorted)(groups[it.grade]??=[]).push(it);
     strip=Object.entries(groups).sort((a,b)=>GRADE_ORDER(a[0])-GRADE_ORDER(b[0])).map(([g,its])=>{
-      const last=GRADE_ORDER(g)===99,st=SC[its[0].status]||SC.plan,lbl=g.replace(/상$/,"");
+      const last=GRADE_ORDER(g)===0,st=SC[its[0].status]||SC.plan,lbl=g.replace(/상$/,"");
       return `<div class="tk${last?" last":""}"><div class="g${lbl.length>2?" long":""}">${last?"LAST<br>ONE":esc(lbl)}</div><div class="b"><strong title="${esc(its.map(i=>i.name).join(", "))}">${esc(its[0].name)}${its.length>1?` 외 ${its.length-1}`:""}</strong><span class="num"><i class="dot" style="--c:${st[2]}"></i>${esc(stLabel(its[0]))} · ${fmt(sumQ(its))}개</span></div></div>`}).join("");
   }
 
@@ -468,7 +468,7 @@ function renderPlan(p){
   const its=S.items.filter(i=>i.ipId===p.id).sort((a,b)=>GRADE_ORDER(a.grade)-GRADE_ORDER(b.grade)||a.name.localeCompare(b.name));
   const chars=its.flatMap(i=>i.vars||[]),withImg=chars.filter(v=>imgSrc(v)).length;
   const meta=[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean);
-  const cards=its.map(i=>{const last=GRADE_ORDER(i.grade)===99;
+  const cards=its.map(i=>{const last=GRADE_ORDER(i.grade)===0;
     const info=[i.cat&&i.cat!==i.name&&esc(i.cat),i.perBox&&`1판 ${fmt(i.perBox)}개`,i.price&&`개당 ${won(i.price)}`,i.vendor&&esc(i.vendor),i.memo&&esc(i.memo)].filter(Boolean).join(" · ");
     const tiles=(i.vars||[]).map((v,k)=>{const src=imgSrc(v);return `<button class="ch" data-ch="${esc(i.id)}" data-k="${k}" title="${esc(v.n)} — 눌러서 수정, 이미지를 끌어다 놓아도 돼요"><div class="im${src?" has":""}">${src?`<img src="${esc(src)}" alt="${esc(v.n)}" loading="lazy">`:"+ 이미지"}</div><span class="nm">${esc(v.n.replace(/\s*\(([^()]+)\)$/,""))}</span>${/\(([^()]+)\)$/.test(v.n)?`<small class="sp">${esc(/\(([^()]+)\)$/.exec(v.n)[1])}</small>`:""}${v.q?`<small class="num">${fmt(v.q)}개</small>`:""}</button>`}).join("");
     return `<article class="pc"><header><span class="gb2${last?" last":""}">${last?"LAST":esc(i.grade.replace(/상$/,""))}</span><h4>${esc(i.name)}</h4>${info?`<span class="info num">${info}</span>`:""}
