@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>이치방쿠지 상품 기획</title>
-<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 진행 IP와 예정 IP를 나눠 관리하고, IP마다 디자인 담당자와 디자인 진행 상태(예정·작업 중·완료)를 표시하고, 예정 IP는 발매 우선순위대로 번호를 매겨 끌어다 놓아 순서를 바꾸고, 품목별 캐릭터 이미지를 올립니다. 품목마다 발주 여부를 체크하고, 업체×작품 표로 어떤 업체와 어떤 작업을 했는지 한눈에 봅니다. 흰 바탕에 얇은 선, 절취선 경품 티켓 카드가 있는 깔끔한 재고·생산 관리 화면입니다.">
+<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 진행 IP, 예정 IP, 품절 IP를 나눠 관리하고, IP마다 디자인 담당자와 디자인 진행 상태(예정·작업 중·완료)를 표시하고, 예정 IP는 발매 우선순위대로 번호를 매겨 끌어다 놓아 순서를 바꾸고, 품목별 캐릭터 이미지를 올립니다. 품목마다 발주 여부를 체크하고, 업체×작품 표로 어떤 업체와 어떤 작업을 했는지 한눈에 봅니다. 흰 바탕에 얇은 선, 절취선 경품 티켓 카드가 있는 깔끔한 재고·생산 관리 화면입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /* VOICE: 조용하고 정확한 실무 도구 — 장식 대신 여백과 정렬
@@ -200,6 +200,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
     <ul class="ipl" id="ipl" style="margin-bottom:18px"></ul>
     <h2 class="ph">예정 IP <span style="font-weight:400">· 발매 우선순위</span><button type="button" id="reord" title="순서 바꾸기">순서 편집</button></h2>
     <ul class="ipl" id="ipl2"></ul>
+    <h2 class="ph" style="margin-top:18px">품절 IP <span style="font-weight:400" id="soldN"></span><button type="button" id="soldTg">펼치기</button></h2>
+    <ul class="ipl" id="ipl3"></ul>
     <form class="addip" id="addip">
       <input id="ipname" placeholder="새 IP 이름" required maxlength="40" aria-label="새 IP 이름">
       <select id="ipstage" aria-label="IP 구분"><option value="plan">예정 IP로</option><option value="active">진행 IP로</option></select>
@@ -250,7 +252,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
   </div>
   <div class="grid2">
     <label>판 수<input id="g_boxes" type="number" min="1" step="1"></label>
-    <label>구분<select id="g_stage"><option value="active">진행 IP</option><option value="plan">예정 IP</option></select></label>
+    <label>구분<select id="g_stage"><option value="active">진행 IP</option><option value="plan">예정 IP</option><option value="soldout">품절 IP</option></select></label>
   </div>
   <label>대표 색<input id="g_color" type="color"></label>
   <div class="grid2">
@@ -301,7 +303,10 @@ const orderAmt=a=>a.reduce((s,i)=>s+(+i.price||0)*(+i.qty||0),0);
 const parseVars=t=>t.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=/^(.*?)[\s:,]+([\d,]+)\s*개?$/.exec(l);return m?{n:m[1].trim(),q:parseInt(m[2].replace(/,/g,""),10)}:{n:l,q:0}});
 const imgSrc=v=>v&&v.imgId?"/_blob/"+encodeURIComponent(v.imgId):(v&&typeof v.imgData==="string"&&v.imgData.startsWith("data:image/")?v.imgData:"");
 const isPlanIp=p=>p&&p.stage==="plan";
-const actIds=()=>new Set(S.ips.filter(p=>!isPlanIp(p)).map(p=>p.id));
+const isSold=p=>p&&p.stage==="soldout";
+const actIds=()=>new Set(S.ips.filter(p=>!isPlanIp(p)&&!isSold(p)).map(p=>p.id));
+const histIds=()=>new Set(S.ips.filter(p=>!isPlanIp(p)).map(p=>p.id));
+let soldOpen=false;
 const stLabel=(i,k)=>{const r=+i.round||1,st=k||i.status||"plan";return (r>1&&["ordered","prod","done"].includes(st)?r+"차 ":"")+(SC[st]||SC.plan)[1]};
 const BEACON=id=>"https://beacon.wrtn.club/#/stories/"+id+"/show";
 const normLink=v=>{v=(v||"").trim();if(/^[0-9a-f]{24}$/i.test(v))return BEACON(v);return /^https:\/\/\S+$/.test(v)?v:""};
@@ -358,7 +363,10 @@ const sumQ=a=>a.reduce((s,i)=>s+(+i.qty||0),0);
 
 function render(){
   if(sel!=="all"&&sel!=="vendors"&&!ipOf(sel))sel="all";
-  const AI=actIds(),all=S.items.filter(i=>AI.has(i.ipId)),actIps=S.ips.filter(p=>!isPlanIp(p)),planIps=planSorted();
+  const AI=actIds(),all=S.items.filter(i=>AI.has(i.ipId)),actIps=S.ips.filter(p=>!isPlanIp(p)&&!isSold(p)),planIps=planSorted(),soldIps=S.ips.filter(isSold).sort((a,b)=>a.name.localeCompare(b.name));
+  if(isSold(ipOf(sel)))soldOpen=true;
+  $("soldN").textContent=soldIps.length?`· ${soldIps.length}개`:"";$("soldTg").textContent=soldOpen?"접기":"펼치기";$("soldTg").style.display=soldIps.length?"":"none";
+  $("ipl3").innerHTML=!soldIps.length?'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">품절된 IP가 여기로 모여요</li>':soldOpen?soldIps.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}" style="color:var(--mute)"><i style="background:${color(p.color)};opacity:.35"></i>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join(""):"";
   const nVend=new Set(all.map(i=>i.vendor).filter(Boolean)).size,nNo=all.filter(i=>!isOrd(i)).length;
   $("nav").innerHTML=`<li><button data-sel="all" aria-current="${sel==="all"}"><i style="background:var(--mute)"></i>전체 품목<small class="num">${nNo?`<span style="color:var(--red)">미발주 ${nNo}</span> · `:""}${all.length}</small></button></li>
     <li><button data-sel="vendors" aria-current="${sel==="vendors"}"><i style="background:var(--mute);border-radius:50%"></i>업체별 정리<small class="num">${nVend}곳</small></button></li>`;
@@ -377,7 +385,7 @@ function render(){
   if(sel==="vendors")return renderVendors();
   const p=sel==="all"?null:ipOf(sel);
   if(isPlanIp(p))return renderPlan(p);
-  const items=sel==="all"?all:all.filter(i=>i.ipId===sel);
+  const items=sel==="all"?all:S.items.filter(i=>i.ipId===sel);
   const nOrd=items.filter(isOrd).length,late=items.filter(isLate).length;
   const byStatus=STATUS.map(s=>[s,items.filter(i=>(i.status||"plan")===s[0]).length]);
   const sorted=[...items].sort((a,b)=>(sel==="all"?(ipOf(a.ipId)?.name||"").localeCompare(ipOf(b.ipId)?.name||""):0)||GRADE_ORDER(a.grade)-GRADE_ORDER(b.grade)||a.name.localeCompare(b.name));
@@ -412,8 +420,8 @@ function render(){
 
   const meta=p?[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean):[`진행 IP ${actIps.length}개`];
   $("main").innerHTML=`
-  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?'<span class="badge">진행</span>':""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
-    <div class="act">${p?`<button id="editIp">IP 정보</button><button class="ghost" id="delIp">IP 삭제</button>`:""}</div></div>
+  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?`<span class="badge">${isSold(p)?"품절":"진행"}</span>`:""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
+    <div class="act">${p?`<button id="editIp">IP 정보</button>${isSold(p)?'<button id="toActive">진행 IP로 되돌리기</button>':'<button id="toSold">품절 처리</button>'}<button class="ghost" id="delIp">IP 삭제</button>`:""}</div></div>
   <div class="kpi num">
     <div><span>품목</span><b>${items.length}<em>종</em></b></div>
     <div><span>총 발주 수량</span><b>${fmt(sumQ(items))}<em>개</em></b></div>
@@ -529,7 +537,7 @@ document.addEventListener("drop",async e=>{const t=e.target.closest?.(".ch[data-
   toast("이미지를 올리는 중…");try{const r=await uploadImg(f);const v={...it.vars[k]};delete v.imgId;delete v.imgData;setVar(id,k,{...v,...r});toast(`‘${v.n}’ 이미지를 올렸어요`)}catch(err){toast(err.message||"이미지를 올리지 못했어요")}});
 
 function renderVendors(){
-  const AI=actIds(),all=S.items.filter(i=>AI.has(i.ipId)),groups={};
+  const AI=histIds(),all=S.items.filter(i=>AI.has(i.ipId)),groups={};
   for(const i of all)(groups[i.vendor||""]??=[]).push(i);
   const names=Object.keys(groups).sort((a,b)=>(!a)-(!b)||orderAmt(groups[b])-orderAmt(groups[a])||a.localeCompare(b));
   const ips=S.ips.filter(ip=>AI.has(ip.id)&&all.some(i=>i.ipId===ip.id));
@@ -604,6 +612,9 @@ document.addEventListener("click",async e=>{
   if(t.id==="addItem")return openItem();
   if(t.dataset.ch)return openChar(t.dataset.ch,+t.dataset.k);
   if(t.dataset.mv)return moveIp(t.dataset.mv,+t.dataset.d);
+  if(t.id==="soldTg"){soldOpen=!soldOpen;render();return}
+  if(t.id==="toSold"){const p=ipOf(sel);if(!p)return;if(!await ask(`‘${p.name}’을(를) 품절 IP로 옮길까요?`,"품절 IP 목록으로 내려가고, 전체 품목 통계에서는 빠져요. 업체별 정리에는 계속 남아요."))return;
+    lastDel=null;put("ips",{...p,stage:"soldout"});toast(`‘${p.name}’을(를) 품절 IP로 옮겼어요`);return}
   if(t.id==="toActive"){const p=ipOf(sel);if(p){put("ips",{...p,stage:"active"});toast(`‘${p.name}’을(를) 진행 IP로 옮겼어요`)}return}
   if(t.id==="editIp")return openIp();
   if(t.id==="seed"){const s=sample();for(const p of s.ips)await put("ips",p);for(const i of s.items)await put("items",i);return}
