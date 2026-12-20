@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>이치방쿠지 상품 기획</title>
-<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 진행 IP와 예정 IP를 나눠 관리하고, 예정 IP는 발매 우선순위대로 번호를 매겨 끌어다 놓아 순서를 바꾸고, 품목별 캐릭터 이미지를 올립니다. 품목마다 발주 여부를 체크하고, 업체×작품 표로 어떤 업체와 어떤 작업을 했는지 한눈에 봅니다. 흰 바탕에 얇은 선, 절취선 경품 티켓 카드가 있는 깔끔한 재고·생산 관리 화면입니다.">
+<meta name="claude:search" content="IP별 이치방쿠지(제일복권) 상품 기획과 발주를 관리하는 사내 도구입니다. IP를 추가하거나 삭제하고, 등급(A상·B상·라스트원)별 상품의 수량, 발주 상태, 담당업체, 발주일과 입고일을 표에서 편집합니다. 진행 IP와 예정 IP를 나눠 관리하고, IP마다 디자인 담당자와 디자인 진행 상태(예정·작업 중·완료)를 표시하고, 예정 IP는 발매 우선순위대로 번호를 매겨 끌어다 놓아 순서를 바꾸고, 품목별 캐릭터 이미지를 올립니다. 품목마다 발주 여부를 체크하고, 업체×작품 표로 어떤 업체와 어떤 작업을 했는지 한눈에 봅니다. 흰 바탕에 얇은 선, 절취선 경품 티켓 카드가 있는 깔끔한 재고·생산 관리 화면입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /* VOICE: 조용하고 정확한 실무 도구 — 장식 대신 여백과 정렬
@@ -159,6 +159,11 @@ button.ch:hover{background:none}
 #ipl2 li[draggable=true]{cursor:grab}
 .ipl .mv{flex:none;width:28px!important;min-height:30px!important;padding:0!important;border:0!important;background:transparent!important;color:var(--sub);font-size:14px;justify-content:center}
 .ipl .mv:hover{background:var(--sel)!important}.ipl .mv:disabled{opacity:.25;cursor:default}
+.dz{flex:none;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);margin-inline-start:auto}
+.ipl button .dz+small{margin-inline-start:6px}
+.dsn{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:13.5px;color:var(--mute)}
+.dsn b{color:var(--ink);font-weight:600}
+.dsn .nob{color:var(--mute);font-weight:500}.dsn .st{color:var(--ink)}
 .empty{padding:56px 16px;text-align:center;color:var(--mute)}
 .empty h2{font-size:22px;color:var(--ink);margin-bottom:6px}.empty button{margin-top:16px}
 
@@ -248,6 +253,10 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
     <label>구분<select id="g_stage"><option value="active">진행 IP</option><option value="plan">예정 IP</option></select></label>
   </div>
   <label>대표 색<input id="g_color" type="color"></label>
+  <div class="grid2">
+    <label>디자인 담당자<input id="g_designer" list="designers" maxlength="30" placeholder="이름"></label>
+    <label>디자인 진행<select id="g_dstatus"><option value="todo">예정</option><option value="wip">작업 중</option><option value="done">완료</option></select></label>
+  </div>
   <label>비컨 링크 <span style="font-weight:400;color:var(--mute)">전체 주소 또는 작품 ID만 넣어도 돼요</span><input id="g_link" placeholder="https://beacon.wrtn.club/#/stories/…/show"></label>
   <label>메모<textarea id="g_memo" rows="2"></textarea></label>
   <div class="dact"><button type="button" class="ghost" data-close>취소</button><button class="pri" type="submit">저장</button></div>
@@ -270,7 +279,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
 </form></dialog>
 
 <datalist id="grades"><option>A상<option>B상<option>C상<option>D상<option>E상<option>F상<option>G상<option>H상<option>라스트원상</datalist>
-<datalist id="cats"></datalist><datalist id="vendors"></datalist>
+<datalist id="cats"></datalist><datalist id="vendors"></datalist><datalist id="designers"></datalist>
 <div class="toast" id="toast" role="status"><span id="toastT"></span><button id="undo" type="button">되돌리기</button></div>
 
 <script>
@@ -298,6 +307,11 @@ const BEACON=id=>"https://beacon.wrtn.club/#/stories/"+id+"/show";
 const normLink=v=>{v=(v||"").trim();if(/^[0-9a-f]{24}$/i.test(v))return BEACON(v);return /^https:\/\/\S+$/.test(v)?v:""};
 const linkHtml=p=>{const u=normLink(p&&p.link);return u?`<a class="blink" href="${esc(u)}" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M12 9.5V13H3V4h3.5"/></svg>비컨에서 작품 이미지 보기</a>`:""};
 const planSorted=()=>S.ips.filter(isPlanIp).sort((a,b)=>(a.order??1e9)-(b.order??1e9)||a.name.localeCompare(b.name));
+const DST=[["todo","예정","#a1a1aa"],["wip","작업 중","#f59e0b"],["done","완료","#10b981"]];
+const DSC=Object.fromEntries(DST.map(d=>[d[0],d]));
+const dsOf=p=>DSC[p&&p.dstatus]||DSC.todo;
+const dzHtml=p=>{const d=dsOf(p);return `<span class="dz" style="--c:${d[2]}" title="디자인 ${d[1]}${p.designer?" · "+esc(p.designer):""}">${d[1]}</span>`};
+const dsnHtml=p=>{const d=dsOf(p);return `<div class="dsn">디자인 담당 ${p.designer?`<b>${esc(p.designer)}</b>`:'<span class="nob">미정</span>'}<select class="st" aria-label="디자인 진행 상태" data-dst="${esc(p.id)}" style="--c:${d[2]}">${DST.map(x=>`<option value="${x[0]}"${x[0]===d[0]?" selected":""}>디자인 ${x[1]}</option>`).join("")}</select></div>`};
 const isOrd=i=>["ordered","prod","done"].includes(i.status);
 const color=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#c8102e";
 
@@ -349,10 +363,11 @@ function render(){
   $("nav").innerHTML=`<li><button data-sel="all" aria-current="${sel==="all"}"><i style="background:var(--mute)"></i>전체 품목<small class="num">${nNo?`<span style="color:var(--red)">미발주 ${nNo}</span> · `:""}${all.length}</small></button></li>
     <li><button data-sel="vendors" aria-current="${sel==="vendors"}"><i style="background:var(--mute);border-radius:50%"></i>업체별 정리<small class="num">${nVend}곳</small></button></li>`;
   $("reord").classList.toggle("on",reorder);$("reord").textContent=reorder?"완료":"순서 편집";$("reord").style.display=planIps.length>1?"":"none";
-  $("ipl2").innerHTML=planIps.length?planIps.map((p,n)=>`<li data-pid="${esc(p.id)}"${reorder?' draggable="true"':""}><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><span class="rk">${n+1}</span>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button>${reorder?`<button class="mv" data-mv="${esc(p.id)}" data-d="-1" aria-label="위로"${n===0?" disabled":""}>↑</button><button class="mv" data-mv="${esc(p.id)}" data-d="1" aria-label="아래로"${n===planIps.length-1?" disabled":""}>↓</button>`:""}</li>`).join(""):'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">기획 중인 IP를 추가해 보세요</li>';
-  $("ipl").innerHTML=actIps.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><i style="background:${color(p.color)}"></i>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join("")||'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">진행 중인 IP가 없어요</li>';
+  $("ipl2").innerHTML=planIps.length?planIps.map((p,n)=>`<li data-pid="${esc(p.id)}"${reorder?' draggable="true"':""}><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><span class="rk">${n+1}</span>${esc(p.name)}${dzHtml(p)}</button>${reorder?`<button class="mv" data-mv="${esc(p.id)}" data-d="-1" aria-label="위로"${n===0?" disabled":""}>↑</button><button class="mv" data-mv="${esc(p.id)}" data-d="1" aria-label="아래로"${n===planIps.length-1?" disabled":""}>↓</button>`:""}</li>`).join(""):'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">기획 중인 IP를 추가해 보세요</li>';
+  $("ipl").innerHTML=actIps.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}"><i style="background:${color(p.color)}"></i>${esc(p.name)}${dzHtml(p)}</button></li>`).join("")||'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">진행 중인 IP가 없어요</li>';
   $("cats").innerHTML=[...new Set(["피규어","아크릴","타올","키링","문구","식기","인형",...all.map(i=>i.cat).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join("");
   const vendors=[...new Set(all.map(i=>i.vendor).filter(Boolean))].sort();
+  $("designers").innerHTML=[...new Set(S.ips.map(p=>p.designer).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("");
   $("vendors").innerHTML=vendors.map(c=>`<option value="${esc(c)}">`).join("");
 
   if(!S.ips.length){
@@ -397,7 +412,7 @@ function render(){
 
   const meta=p?[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean):[`진행 IP ${actIps.length}개`];
   $("main").innerHTML=`
-  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?'<span class="badge">진행</span>':""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${linkHtml(p)}</div>
+  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?'<span class="badge">진행</span>':""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
     <div class="act">${p?`<button id="editIp">IP 정보</button><button class="ghost" id="delIp">IP 삭제</button>`:""}</div></div>
   <div class="kpi num">
     <div><span>품목</span><b>${items.length}<em>종</em></b></div>
@@ -434,7 +449,7 @@ function renderPlan(p){
       <span class="ra"><button data-ed="${esc(i.id)}">수정</button><button data-del="${esc(i.id)}">삭제</button></span></header>
       <div class="chars">${tiles}<button class="ch add" data-ch="${esc(i.id)}" data-k="-1"><div class="im">+ 캐릭터<br>추가</div></button></div></article>`}).join("");
   $("main").innerHTML=`
-  <div class="head"><div><h2>${esc(p.name)}<span class="badge">예정 · 우선순위 ${planSorted().findIndex(x=>x.id===p.id)+1}번</span></h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")}</p>${linkHtml(p)}</div>
+  <div class="head"><div><h2>${esc(p.name)}<span class="badge">예정 · 우선순위 ${planSorted().findIndex(x=>x.id===p.id)+1}번</span></h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
     <div class="act"><button id="editIp">IP 정보</button><button id="toActive">진행 IP로 전환</button><button class="ghost" id="delIp">IP 삭제</button></div></div>
   <div class="kpi kpi4 num">
     <div><span>품목</span><b>${its.length}<em>종</em></b></div>
@@ -554,7 +569,7 @@ function openItem(it){
   $("f_per").value=v.perBox||"";$("f_price").value=v.price||"";$("f_pack").value=v.pack||"";$("f_round").value=String(Math.min(5,Math.max(1,+v.round||1)));$("f_vars").value=(v.vars||[]).map(x=>x.n+" "+x.q).join("\n");
   $("dlgItem").showModal();$("f_grade").focus();
 }
-function openIp(){const p=ipOf(sel);if(!p)return;$("g_name").value=p.name;$("g_lic").value=p.licensor||"";$("g_rel").value=p.release||"";$("g_color").value=color(p.color);$("g_memo").value=p.memo||"";$("g_link").value=p.link||"";$("g_boxes").value=p.boxes||30;$("g_stage").value=isPlanIp(p)?"plan":"active";$("dlgIp").showModal()}
+function openIp(){const p=ipOf(sel);if(!p)return;$("g_name").value=p.name;$("g_lic").value=p.licensor||"";$("g_rel").value=p.release||"";$("g_color").value=color(p.color);$("g_memo").value=p.memo||"";$("g_link").value=p.link||"";$("g_designer").value=p.designer||"";$("g_dstatus").value=dsOf(p)[0];$("g_boxes").value=p.boxes||30;$("g_stage").value=isPlanIp(p)?"plan":"active";$("dlgIp").showModal()}
 function ask(t,pTxt){return new Promise(r=>{const d=$("dlgAsk");$("askT").textContent=t;$("askP").textContent=pTxt;d.returnValue="";d.showModal();d.addEventListener("close",()=>r(d.returnValue==="yes"),{once:true})})}
 let tt;function toast(msg,undo){$("toastT").textContent=msg;$("undo").style.display=undo?"":"none";$("toast").style.display="flex";clearTimeout(tt);tt=setTimeout(()=>{$("toast").style.display="none"},6000)}
 
@@ -566,7 +581,7 @@ $("fItem").addEventListener("submit",e=>{
 });
 $("fIp").addEventListener("submit",e=>{
   e.preventDefault();const p=ipOf(sel);if(!p)return;
-  put("ips",{...p,name:$("g_name").value.trim()||p.name,licensor:$("g_lic").value.trim(),release:$("g_rel").value,color:$("g_color").value,memo:$("g_memo").value.trim(),link:normLink($("g_link").value),boxes:parseInt($("g_boxes").value,10)||30,stage:$("g_stage").value});
+  put("ips",{...p,name:$("g_name").value.trim()||p.name,licensor:$("g_lic").value.trim(),release:$("g_rel").value,color:$("g_color").value,memo:$("g_memo").value.trim(),link:normLink($("g_link").value),designer:$("g_designer").value.trim(),dstatus:$("g_dstatus").value,boxes:parseInt($("g_boxes").value,10)||30,stage:$("g_stage").value});
   $("dlgIp").close();
 });
 $("f_vars").addEventListener("input",()=>{const t=parseVars($("f_vars").value).reduce((s,v)=>s+v.q,0);if(t)$("f_qty").value=t});
@@ -607,6 +622,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   if(e.target.id==="fs"){fs=e.target.value;render()}
   if(e.target.id==="fv"){fv=e.target.value;render()}
+  if(e.target.dataset.dst){const p=ipOf(e.target.dataset.dst);if(p){put("ips",{...p,dstatus:e.target.value});toast(`‘${p.name}’ 디자인 ${DSC[e.target.value][1]}(으)로 바꿨어요`)}}
   if(e.target.dataset.ck){const it=S.items.find(i=>i.id===e.target.dataset.ck);if(it){const on=e.target.checked,o={...it,updated:Date.now()};
     if(on){o.status="ordered";if(!o.order)o.order=today()}else{o.status="plan";o.order=""}
     lastDel={items:[it]};put("items",o);toast(on?`‘${it.name}’ 발주 완료로 체크했어요`:`‘${it.name}’을(를) 미발주로 바꿨어요`,true)}}
