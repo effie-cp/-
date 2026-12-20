@@ -137,7 +137,8 @@ button.ch:hover{background:none}
 .ch .im img{width:100%;height:100%;object-fit:cover;display:block}
 .ch:hover .im{border-color:var(--ink)}
 .ch.drag .im{border:2px solid var(--red)}
-.ch .nm{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .nm{font-size:13.5px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.ch .sp{color:var(--mute);font-size:12px;margin-top:-4px}
 .ch small{color:var(--mute);font-size:12px;margin-top:-5px}
 .ch.add .im{background:transparent;font-size:13px;text-align:center;line-height:1.4}
 .vars img{width:18px;height:18px;border-radius:4px;object-fit:cover;vertical-align:-4px;margin-inline-end:5px}
@@ -403,7 +404,7 @@ function renderPlan(p){
   const meta=[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean);
   const cards=its.map(i=>{const last=GRADE_ORDER(i.grade)===99;
     const info=[i.cat&&i.cat!==i.name&&esc(i.cat),i.perBox&&`1판 ${fmt(i.perBox)}개`,i.price&&`개당 ${won(i.price)}`,i.vendor&&esc(i.vendor),i.memo&&esc(i.memo)].filter(Boolean).join(" · ");
-    const tiles=(i.vars||[]).map((v,k)=>{const src=imgSrc(v);return `<button class="ch" data-ch="${esc(i.id)}" data-k="${k}" title="${esc(v.n)} — 눌러서 수정, 이미지를 끌어다 놓아도 돼요"><div class="im${src?" has":""}">${src?`<img src="${esc(src)}" alt="${esc(v.n)}" loading="lazy">`:"+ 이미지"}</div><span class="nm">${esc(v.n)}</span>${v.q?`<small class="num">${fmt(v.q)}개</small>`:""}</button>`}).join("");
+    const tiles=(i.vars||[]).map((v,k)=>{const src=imgSrc(v);return `<button class="ch" data-ch="${esc(i.id)}" data-k="${k}" title="${esc(v.n)} — 눌러서 수정, 이미지를 끌어다 놓아도 돼요"><div class="im${src?" has":""}">${src?`<img src="${esc(src)}" alt="${esc(v.n)}" loading="lazy">`:"+ 이미지"}</div><span class="nm">${esc(v.n.replace(/\s*\(([^()]+)\)$/,""))}</span>${/\(([^()]+)\)$/.test(v.n)?`<small class="sp">${esc(/\(([^()]+)\)$/.exec(v.n)[1])}</small>`:""}${v.q?`<small class="num">${fmt(v.q)}개</small>`:""}</button>`}).join("");
     return `<article class="pc"><header><span class="gb2${last?" last":""}">${last?"LAST":esc(i.grade.replace(/상$/,""))}</span><h4>${esc(i.name)}</h4>${info?`<span class="info num">${info}</span>`:""}
       <span class="ra"><button data-ed="${esc(i.id)}">수정</button><button data-del="${esc(i.id)}">삭제</button></span></header>
       <div class="chars">${tiles}<button class="ch add" data-ch="${esc(i.id)}" data-k="-1"><div class="im">+ 캐릭터<br>추가</div></button></div></article>`}).join("");
@@ -413,7 +414,7 @@ function renderPlan(p){
   <div class="kpi kpi4 num">
     <div><span>품목</span><b>${its.length}<em>종</em></b></div>
     <div><span>캐릭터</span><b>${chars.length}<em>종</em></b></div>
-    <div><span>이미지 등록</span><b>${withImg}<em>/ ${chars.length}</em></b></div>
+    <div><span>이미지 올린 캐릭터</span><b>${withImg}<em>/ ${chars.length}</em></b></div>
     <div><span>예상 1판 원가</span><b>${boxCost(its)?won(boxCost(its)):"—"}</b></div>
   </div>
   <section class="sec"><div class="tools" style="margin-bottom:12px"><h3 style="margin:0;font-size:14px">품목 라인업 <small style="color:var(--mute);font-weight:400">캐릭터 칸을 눌러 이미지를 올리거나, 이미지 파일을 칸에 끌어다 놓으세요</small></h3><button class="pri" id="addItem">+ 품목 추가</button></div>
