@@ -263,7 +263,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
   <label>대표 색<input id="g_color" type="color"></label>
   <div class="grid2">
     <label>디자인 담당자<input id="g_designer" list="designers" maxlength="30" placeholder="이름"></label>
-    <label>진행 상태<select id="g_dstatus"><option value="plan">기획 중</option><option value="pdone">기획 완료</option><option value="todo">디자인 예정</option><option value="wip">디자인 작업 중</option><option value="done">디자인 완료</option></select></label>
+    <label>진행 상태<select id="g_dstatus"><option value="ptodo">기획 예정</option><option value="plan">기획 중</option><option value="pdone">기획 완료</option><option value="todo">디자인 예정</option><option value="wip">디자인 작업 중</option><option value="done">디자인 완료</option></select></label>
   </div>
   <label>비컨 링크 <span style="font-weight:400;color:var(--mute)">전체 주소 또는 작품 ID만 넣어도 돼요</span><input id="g_link" placeholder="https://beacon.wrtn.club/#/stories/…/show"></label>
   <label>메모<textarea id="g_memo" rows="2"></textarea></label>
@@ -319,9 +319,9 @@ const BEACON=id=>"https://beacon.wrtn.club/#/stories/"+id+"/show";
 const normLink=v=>{v=(v||"").trim();if(/^[0-9a-f]{24}$/i.test(v))return BEACON(v);return /^https:\/\/\S+$/.test(v)?v:""};
 const linkHtml=p=>{const u=normLink(p&&p.link);return u?`<a class="blink" href="${esc(u)}" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M12 9.5V13H3V4h3.5"/></svg>비컨에서 작품 이미지 보기</a>`:""};
 const planSorted=()=>S.ips.filter(isPlanIp).sort((a,b)=>(a.order??1e9)-(b.order??1e9)||a.name.localeCompare(b.name));
-const DST=[["plan","기획 중","#8b5cf6"],["pdone","기획 완료","#3b82f6"],["todo","디자인 예정","#a1a1aa"],["wip","디자인 작업 중","#f59e0b","디자인 중"],["done","디자인 완료","#10b981"]];
+const DST=[["ptodo","기획 예정","#a1a1aa"],["plan","기획 중","#8b5cf6"],["pdone","기획 완료","#3b82f6"],["todo","디자인 예정","#a1a1aa"],["wip","디자인 작업 중","#f59e0b","디자인 중"],["done","디자인 완료","#10b981"]];
 const DSC=Object.fromEntries(DST.map(d=>[d[0],d]));
-const dsOf=p=>DSC[p&&p.dstatus]||DSC.todo;
+const dsOf=p=>DSC[p&&p.dstatus]||(isPlanIp(p)?DSC.ptodo:DSC.todo);
 const dzHtml=p=>{const d=dsOf(p);return `<span class="dz" style="--c:${d[2]}" title="${d[1]}${p.designer?" · 디자인 "+esc(p.designer):""}">${d[3]||d[1]}</span>`};
 const dsnHtml=p=>{const d=dsOf(p);return `<div class="dsn">디자인 담당 ${p.designer?`<b>${esc(p.designer)}</b>`:'<span class="nob">미정</span>'}<select class="st" aria-label="진행 상태" data-dst="${esc(p.id)}" style="--c:${d[2]}">${DST.map(x=>`<option value="${x[0]}"${x[0]===d[0]?" selected":""}>${x[1]}</option>`).join("")}</select></div>`};
 const isOrd=i=>["ordered","prod","done"].includes(i.status);
@@ -616,7 +616,7 @@ document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",
 $("addip").addEventListener("submit",e=>{
   e.preventDefault();const n=$("ipname").value.trim();if(!n)return;
   if(S.ips.some(p=>p.name===n)){toast("이미 있는 IP예요");return}
-  const st=$("ipstage").value==="active"?"active":"plan";const p={id:uid(),name:n,licensor:"",release:"",color:PALETTE[S.ips.length%PALETTE.length],memo:"",boxes:30,stage:st};if(st==="plan")p.order=Math.max(0,...S.ips.filter(isPlanIp).map(x=>+x.order||0),S.ips.filter(isPlanIp).length)+1;
+  const st=$("ipstage").value==="active"?"active":"plan";const p={id:uid(),name:n,licensor:"",release:"",color:PALETTE[S.ips.length%PALETTE.length],memo:"",boxes:30,stage:st};if(st==="plan")p.dstatus="ptodo",p.order=Math.max(0,...S.ips.filter(isPlanIp).map(x=>+x.order||0),S.ips.filter(isPlanIp).length)+1;
   $("ipname").value="";sel=p.id;put("ips",p);toast(`‘${n}’을(를) ${st==="plan"?"예정":"진행"} IP로 추가했어요`);
 });
 $("undo").addEventListener("click",async()=>{
