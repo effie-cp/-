@@ -144,6 +144,8 @@ button.ch:hover{background:none}
 .vars img{width:18px;height:18px;border-radius:4px;object-fit:cover;vertical-align:-4px;margin-inline-end:5px}
 .chprev{aspect-ratio:1;max-width:220px;width:100%;margin:0 auto;border-radius:12px;background:var(--sel);display:grid;place-items:center;color:var(--mute);font-size:13px;overflow:hidden;border:1.5px dashed var(--line2)}
 .chprev img{width:100%;height:100%;object-fit:cover}
+.blink{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13.5px;font-weight:600;color:var(--ink);text-decoration:none;padding:6px 12px 6px 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line2);background:var(--panel)}
+.blink:hover{background:var(--hover)}.blink svg{flex:none}
 .empty{padding:56px 16px;text-align:center;color:var(--mute)}
 .empty h2{font-size:22px;color:var(--ink);margin-bottom:6px}.empty button{margin-top:16px}
 
@@ -233,6 +235,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:12
     <label>구분<select id="g_stage"><option value="active">진행 IP</option><option value="plan">예정 IP</option></select></label>
   </div>
   <label>대표 색<input id="g_color" type="color"></label>
+  <label>비컨 링크 <span style="font-weight:400;color:var(--mute)">전체 주소 또는 작품 ID만 넣어도 돼요</span><input id="g_link" placeholder="https://beacon.wrtn.club/#/stories/…/show"></label>
   <label>메모<textarea id="g_memo" rows="2"></textarea></label>
   <div class="dact"><button type="button" class="ghost" data-close>취소</button><button class="pri" type="submit">저장</button></div>
 </form></dialog>
@@ -278,6 +281,9 @@ const imgSrc=v=>v&&v.imgId?"/_blob/"+encodeURIComponent(v.imgId):(v&&typeof v.im
 const isPlanIp=p=>p&&p.stage==="plan";
 const actIds=()=>new Set(S.ips.filter(p=>!isPlanIp(p)).map(p=>p.id));
 const stLabel=(i,k)=>{const r=+i.round||1,st=k||i.status||"plan";return (r>1&&["ordered","prod","done"].includes(st)?r+"차 ":"")+(SC[st]||SC.plan)[1]};
+const BEACON=id=>"https://beacon.wrtn.club/#/stories/"+id+"/show";
+const normLink=v=>{v=(v||"").trim();if(/^[0-9a-f]{24}$/i.test(v))return BEACON(v);return /^https:\/\/\S+$/.test(v)?v:""};
+const linkHtml=p=>{const u=normLink(p&&p.link);return u?`<a class="blink" href="${esc(u)}" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M12 9.5V13H3V4h3.5"/></svg>비컨에서 작품 이미지 보기</a>`:""};
 const isOrd=i=>["ordered","prod","done"].includes(i.status);
 const color=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#c8102e";
 
@@ -376,7 +382,7 @@ function render(){
 
   const meta=p?[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean):[`진행 IP ${actIps.length}개`];
   $("main").innerHTML=`
-  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?'<span class="badge">진행</span>':""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p></div>
+  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?'<span class="badge">진행</span>':""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${linkHtml(p)}</div>
     <div class="act">${p?`<button id="editIp">IP 정보</button><button class="ghost" id="delIp">IP 삭제</button>`:""}</div></div>
   <div class="kpi num">
     <div><span>품목</span><b>${items.length}<em>종</em></b></div>
@@ -413,7 +419,7 @@ function renderPlan(p){
       <span class="ra"><button data-ed="${esc(i.id)}">수정</button><button data-del="${esc(i.id)}">삭제</button></span></header>
       <div class="chars">${tiles}<button class="ch add" data-ch="${esc(i.id)}" data-k="-1"><div class="im">+ 캐릭터<br>추가</div></button></div></article>`}).join("");
   $("main").innerHTML=`
-  <div class="head"><div><h2>${esc(p.name)}<span class="badge">예정</span></h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")}</p></div>
+  <div class="head"><div><h2>${esc(p.name)}<span class="badge">예정</span></h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")}</p>${linkHtml(p)}</div>
     <div class="act"><button id="editIp">IP 정보</button><button id="toActive">진행 IP로 전환</button><button class="ghost" id="delIp">IP 삭제</button></div></div>
   <div class="kpi kpi4 num">
     <div><span>품목</span><b>${its.length}<em>종</em></b></div>
@@ -521,7 +527,7 @@ function openItem(it){
   $("f_per").value=v.perBox||"";$("f_price").value=v.price||"";$("f_pack").value=v.pack||"";$("f_round").value=String(Math.min(5,Math.max(1,+v.round||1)));$("f_vars").value=(v.vars||[]).map(x=>x.n+" "+x.q).join("\n");
   $("dlgItem").showModal();$("f_grade").focus();
 }
-function openIp(){const p=ipOf(sel);if(!p)return;$("g_name").value=p.name;$("g_lic").value=p.licensor||"";$("g_rel").value=p.release||"";$("g_color").value=color(p.color);$("g_memo").value=p.memo||"";$("g_boxes").value=p.boxes||30;$("g_stage").value=isPlanIp(p)?"plan":"active";$("dlgIp").showModal()}
+function openIp(){const p=ipOf(sel);if(!p)return;$("g_name").value=p.name;$("g_lic").value=p.licensor||"";$("g_rel").value=p.release||"";$("g_color").value=color(p.color);$("g_memo").value=p.memo||"";$("g_link").value=p.link||"";$("g_boxes").value=p.boxes||30;$("g_stage").value=isPlanIp(p)?"plan":"active";$("dlgIp").showModal()}
 function ask(t,pTxt){return new Promise(r=>{const d=$("dlgAsk");$("askT").textContent=t;$("askP").textContent=pTxt;d.returnValue="";d.showModal();d.addEventListener("close",()=>r(d.returnValue==="yes"),{once:true})})}
 let tt;function toast(msg,undo){$("toastT").textContent=msg;$("undo").style.display=undo?"":"none";$("toast").style.display="flex";clearTimeout(tt);tt=setTimeout(()=>{$("toast").style.display="none"},6000)}
 
@@ -533,7 +539,7 @@ $("fItem").addEventListener("submit",e=>{
 });
 $("fIp").addEventListener("submit",e=>{
   e.preventDefault();const p=ipOf(sel);if(!p)return;
-  put("ips",{...p,name:$("g_name").value.trim()||p.name,licensor:$("g_lic").value.trim(),release:$("g_rel").value,color:$("g_color").value,memo:$("g_memo").value.trim(),boxes:parseInt($("g_boxes").value,10)||30,stage:$("g_stage").value});
+  put("ips",{...p,name:$("g_name").value.trim()||p.name,licensor:$("g_lic").value.trim(),release:$("g_rel").value,color:$("g_color").value,memo:$("g_memo").value.trim(),link:normLink($("g_link").value),boxes:parseInt($("g_boxes").value,10)||30,stage:$("g_stage").value});
   $("dlgIp").close();
 });
 $("f_vars").addEventListener("input",()=>{const t=parseVars($("f_vars").value).reduce((s,v)=>s+v.q,0);if(t)$("f_qty").value=t});
