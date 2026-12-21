@@ -60,6 +60,8 @@ main{padding:32px clamp(16px,3vw,40px) 60px;max-width:1240px;width:100%}
 .kh{display:flex;align-items:baseline;gap:8px;margin-top:28px;font-size:13px;font-weight:600}.kh small{font-weight:400;color:var(--mute)}.kh+.kpi{margin-top:8px}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--line);color:var(--mute);margin-inline-start:6px;vertical-align:1px}
 .tk.dim{opacity:.55}
+.ptabs{display:flex;gap:4px;margin-top:22px;border-bottom:1px solid var(--line)}.ptabs button{border:0;background:none;border-radius:0;padding:10px 4px;margin-inline-end:18px;min-height:0;font-weight:500;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}.ptabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}.ptabs+.kpi,.ptabs+.kh{margin-top:20px}
+.ptnote{margin:22px 0 0;font-size:13px;color:var(--mute)}
 .kpi em{font-style:normal;font-size:13px;color:var(--mute);font-weight:400;margin-inline-start:3px}
 
 .sec{margin-top:36px}
@@ -321,13 +323,15 @@ const linkHtml=p=>{const u=normLink(p&&p.link);return u?`<a class="blink" href="
 const planSorted=()=>S.ips.filter(isPlanIp).sort((a,b)=>(a.order??1e9)-(b.order??1e9)||a.name.localeCompare(b.name));
 const DST=[["ptodo","기획 예정","#a1a1aa"],["plan","기획 중","#8b5cf6"],["pdone","기획 완료","#3b82f6"],["todo","디자인 예정","#a1a1aa"],["wip","디자인 작업 중","#f59e0b","디자인 중"],["done","디자인 완료","#10b981"]];
 const DSC=Object.fromEntries(DST.map(d=>[d[0],d]));
+const ordReady=p=>DST.findIndex(d=>d[0]===dsOf(p)[0])>=DST.findIndex(d=>d[0]==="pdone");
+const ptabsHtml=p=>ordReady(p)?`<div class="ptabs" role="tablist"><button role="tab" data-ptab="lineup" aria-selected="${ptab!=="order"}">라인업</button><button role="tab" data-ptab="order" aria-selected="${ptab==="order"}">발주 현황</button></div>`:`<p class="ptnote">진행 상태를 ‘기획 완료’로 바꾸면 발주 현황을 체크할 수 있어요</p>`;
 const dsOf=p=>DSC[p&&p.dstatus]||(isPlanIp(p)?DSC.ptodo:DSC.todo);
 const dzHtml=p=>{const d=dsOf(p);return `<span class="dz" style="--c:${d[2]}" title="${d[1]}${p.designer?" · 디자인 "+esc(p.designer):""}">${d[3]||d[1]}</span>`};
 const dsnHtml=p=>{const d=dsOf(p);return `<div class="dsn">디자인 담당 ${p.designer?`<b>${esc(p.designer)}</b>`:'<span class="nob">미정</span>'}<select class="st" aria-label="진행 상태" data-dst="${esc(p.id)}" style="--c:${d[2]}">${DST.map(x=>`<option value="${x[0]}"${x[0]===d[0]?" selected":""}>${x[1]}</option>`).join("")}</select></div>`};
 const isOrd=i=>["ordered","prod","done"].includes(i.status);
 const color=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#c8102e";
 
-let S={ips:[],items:[]},db=null,sel="all",q="",fs="",fv="",fg="",editing=null,lastDel=null,loaded=false;
+let S={ips:[],items:[]},db=null,sel="all",q="",fs="",fv="",fg="",ptab="lineup",editing=null,lastDel=null,loaded=false;
 
 function sample(){
   const a=uid()+"a",b=uid()+"b";
@@ -391,7 +395,8 @@ function render(){
   }
   if(sel==="vendors")return renderVendors();
   const p=sel==="all"?null:ipOf(sel);
-  if(isPlanIp(p))return renderPlan(p);
+  const planOrd=isPlanIp(p)&&ptab==="order"&&ordReady(p);
+  if(isPlanIp(p)&&!planOrd)return renderPlan(p);
   const everything=S.items.filter(i=>ipOf(i.ipId));
   const items=sel==="all"?everything:S.items.filter(i=>i.ipId===sel);
   const kSet=p?items:all,kOrd=kSet.filter(isOrd).length,kN=kSet.length,kLate=kSet.filter(isLate).length;
@@ -428,8 +433,9 @@ function render(){
 
   const meta=p?[`${p.boxes||30}판 기준`,p.licensor&&`라이선서 ${esc(p.licensor)}`,p.release&&`출시 예정 ${esc(p.release)}`,p.memo&&esc(p.memo)].filter(Boolean):[`진행 IP ${actIps.length}개`,`예정 IP ${planIps.length}개`,`품절 IP ${soldIps.length}개`];
   $("main").innerHTML=`
-  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?`<span class="badge">${isSold(p)?"품절":"진행"}</span>`:""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
-    <div class="act">${p?`<button id="editIp">IP 정보</button>${isSold(p)?'<button id="toActive">진행 IP로 되돌리기</button>':'<button id="toSold">품절 처리</button>'}<button class="ghost" id="delIp">IP 삭제</button>`:""}</div></div>
+  <div class="head"><div><h2>${p?esc(p.name):"전체 현황"}${p?`<span class="badge">${planOrd?`예정 · 우선순위 ${planSorted().findIndex(x=>x.id===p.id)+1}번`:isSold(p)?"품절":"진행"}</span>`:""}</h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")||"<span>IP 정보를 입력해 보세요</span>"}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
+    <div class="act">${p?`<button id="editIp">IP 정보</button>${planOrd?'<button id="toActive">진행 IP로 전환</button>':isSold(p)?'<button id="toActive">진행 IP로 되돌리기</button>':'<button id="toSold">품절 처리</button>'}<button class="ghost" id="delIp">IP 삭제</button>`:""}</div></div>
+  ${planOrd?ptabsHtml(p):""}
   ${p?"":(()=>{const e=everything,eo=e.filter(isOrd).length;return `<div class="kh">전체 합계<small>진행 · 예정 · 품절 IP 모두</small></div>
   <div class="kpi num">
     <div><span>IP</span><b>${S.ips.length}<em>개</em></b></div>
@@ -478,6 +484,7 @@ function renderPlan(p){
   $("main").innerHTML=`
   <div class="head"><div><h2>${esc(p.name)}<span class="badge">예정 · 우선순위 ${planSorted().findIndex(x=>x.id===p.id)+1}번</span></h2><p class="meta">${meta.map(m=>`<span>${m}</span>`).join("")}</p>${p?dsnHtml(p):""}${linkHtml(p)}</div>
     <div class="act"><button id="editIp">IP 정보</button><button id="toActive">진행 IP로 전환</button><button class="ghost" id="delIp">IP 삭제</button></div></div>
+  ${ptabsHtml(p)}
   <div class="kpi kpi4 num">
     <div><span>품목</span><b>${its.length}<em>종</em></b></div>
     <div><span>캐릭터</span><b>${chars.length}<em>종</em></b></div>
@@ -627,7 +634,8 @@ $("undo").addEventListener("click",async()=>{
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.vend!==undefined){sel="all";fv=t.dataset.vend;q="";fs="";fg="";render();scrollTo({top:0});return}
-  if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";fg="";render();scrollTo({top:0});return}
+  if(t.dataset.ptab){ptab=t.dataset.ptab;render();return}
+  if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";fg="";ptab="lineup";render();scrollTo({top:0});return}
   if(t.id==="addItem")return openItem();
   if(t.dataset.ch)return openChar(t.dataset.ch,+t.dataset.k);
   if(t.dataset.mv)return moveIp(t.dataset.mv,+t.dataset.d);
