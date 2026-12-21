@@ -378,7 +378,7 @@ function render(){
   if(isSold(ipOf(sel)))soldOpen=true;
   $("soldN").textContent=soldIps.length?`· ${soldIps.length}개`:"";$("soldTg").textContent=soldOpen?"접기":"펼치기";$("soldTg").style.display=soldIps.length?"":"none";
   $("ipl3").innerHTML=!soldIps.length?'<li style="font-size:13px;color:var(--mute);padding:4px 10px 8px">품절된 IP가 여기로 모여요</li>':soldOpen?soldIps.map(p=>`<li><button data-sel="${esc(p.id)}" aria-current="${sel===p.id}" style="color:var(--mute)"><i style="background:${color(p.color)};opacity:.35"></i>${esc(p.name)}<small class="num">${S.items.filter(i=>i.ipId===p.id).length}</small></button></li>`).join(""):"";
-  const nVend=new Set(all.map(i=>i.vendor).filter(Boolean)).size,nNo=all.filter(i=>!isOrd(i)).length;
+  const nVend=new Set(all.map(i=>i.vendor).filter(Boolean)).size,nNo=[...all,...S.items.filter(i=>{const ip=ipOf(i.ipId);return isPlanIp(ip)&&ordReady(ip)})].filter(i=>!isOrd(i)).length;
   $("nav").innerHTML=`<li><button data-sel="all" aria-current="${sel==="all"}"><i style="background:var(--mute)"></i>전체 품목<small class="num">${nNo?`<span style="color:var(--red)">미발주 ${nNo}</span> · `:""}${all.length}</small></button></li>
     <li><button data-sel="vendors" aria-current="${sel==="vendors"}"><i style="background:var(--mute);border-radius:50%"></i>업체별 정리<small class="num">${nVend}곳</small></button></li>`;
   $("reord").classList.toggle("on",reorder);$("reord").textContent=reorder?"완료":"순서 편집";$("reord").style.display=planIps.length>1?"":"none";
