@@ -106,6 +106,7 @@ td.gr{font-weight:700;white-space:nowrap}
 .ra{white-space:nowrap;text-align:right}.ra button{min-height:30px;padding:0 9px;font-size:13px;border-color:transparent;background:transparent;color:var(--mute)}
 .ra button:hover{color:var(--ink);background:var(--sel)}
 .vars{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.vars span{font-size:12px;background:var(--sel);color:var(--sub);padding:1px 7px;border-radius:5px;white-space:nowrap}.vars b{font-weight:600;color:var(--ink);margin-inline-start:4px}
+.vars span:has(.vq){padding-inline-end:2px}.vq{width:52px;margin-inline-start:5px;padding:1px 5px;min-height:0;border:1px solid var(--line2);border-radius:4px;background:var(--panel);font:inherit;font-size:12px;font-weight:600;text-align:right;color:var(--ink);-moz-appearance:textfield}.vq::-webkit-inner-spin-button{display:none}.vq:focus{outline:none;border-color:var(--ink)}
 .sub2{font-size:12.5px;color:var(--mute);margin-top:2px}
 .chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;font-size:13px;color:var(--sub)}
 .chk input{appearance:none;-webkit-appearance:none;width:20px;height:20px;min-height:0;padding:0;margin:0;border:1.5px solid var(--line2);border-radius:5px;background:var(--panel);display:grid;place-items:center;cursor:pointer;flex:none}
@@ -421,7 +422,7 @@ function render(){
     <td><label class="chk"><input type="checkbox" data-ck="${esc(i.id)}"${isOrd(i)?" checked":""} aria-label="발주 여부">${isOrd(i)?`<span>${i.order?dshort(i.order):"발주함"}</span>`:'<span class="no">미발주</span>'}</label></td>
     <td class="gr">${esc(i.grade)}</td>
     <td style="min-width:200px"><strong style="font-weight:600">${esc(i.name)}</strong>${i.cat&&i.cat!==i.name?` <span style="color:var(--mute);font-size:12.5px">${esc(i.cat)}</span>`:""}${i.dnote?`<span class="dnt">${esc(i.dnote)}</span>`:""}
-      ${i.vars?.length?`<div class="vars">${i.vars.map(v=>`<span>${imgSrc(v)?`<img src="${esc(imgSrc(v))}" alt="">`:""}${esc(v.n)}<b>${fmt(v.q)}</b></span>`).join("")}</div>`:""}
+      ${i.vars?.length?`<div class="vars">${i.vars.map((v,k)=>`<span>${imgSrc(v)?`<img src="${esc(imgSrc(v))}" alt="">`:""}${esc(v.n)}${i.vars.length===1?`<b title="전체 발주 수량과 같아요">${fmt(i.qty)}</b>`:`<input class="vq" type="number" min="0" step="1" inputmode="numeric" data-vid="${esc(i.id)}" data-vk="${k}" value="${v.q||""}" placeholder="0" aria-label="${esc(v.n)} 수량">`}</span>`).join("")}</div>`:""}
       ${[i.pack,i.memo].filter(Boolean).length?`<div class="sub2">${[i.pack,i.memo].filter(Boolean).map(esc).join(" · ")}</div>`:""}</td>
     <td class="n"><input class="ni" type="number" min="0" step="1" inputmode="numeric" data-nf="qty" data-nid="${esc(i.id)}" value="${i.qty||""}" placeholder="0" aria-label="발주 수량"></td>
     <td class="n"><input class="ni" type="number" min="0" step="1" inputmode="numeric" data-nf="perBox" data-nid="${esc(i.id)}" value="${i.perBox||""}" placeholder="—" aria-label="1판 수량" style="width:64px"></td>
@@ -465,7 +466,7 @@ function render(){
       <select id="fv" aria-label="업체 필터"><option value="">모든 업체</option>${vendors.map(v=>`<option${fv===v?" selected":""}>${esc(v)}</option>`).join("")}</select>
       <button class="pri" id="addItem">+ 품목 추가</button>
     </div>
-    <div class="tbl scroll"><table class="stack"><thead><tr>${p?"":"<th>IP</th>"}<th>발주</th><th>등급</th><th>품목 · 종류별 발주 수량</th><th class="n">발주 수량</th><th class="n">1판 수량</th><th class="n">개당 가격</th><th>발주 현황</th><th>담당업체</th><th>입고일</th><th></th></tr></thead>
+    <div class="tbl scroll"><table class="stack"><thead><tr>${p?"":"<th>IP</th>"}<th>발주</th><th>등급</th><th>품목 · 종류별 발주 수량</th><th class="n">전체 발주 수량</th><th class="n">1판 수량</th><th class="n">개당 가격</th><th>발주 현황</th><th>담당업체</th><th>입고일</th><th></th></tr></thead>
     <tbody>${rows||`<tr><td colspan="13" class="empty">${items.length?"조건에 맞는 품목이 없어요":"아직 품목이 없어요. ‘+ 품목 추가’로 시작하세요"}</td></tr>`}</tbody></table></div>
   </section>`;
 }
@@ -611,6 +612,7 @@ $("fItem").addEventListener("submit",e=>{
   e.preventDefault();
   const o={id:editing?.id||uid(),ipId:$("f_ip").value,grade:$("f_grade").value.trim(),name:$("f_name").value.trim(),cat:$("f_cat").value.trim(),dnote:$("f_dn").value.trim(),
     qty:Math.max(0,parseInt($("f_qty").value,10)||0),status:$("f_status").value,vendor:$("f_vendor").value.trim(),order:$("f_order").value,arrive:$("f_arrive").value,memo:$("f_memo").value.trim(),perBox:parseInt($("f_per").value,10)||0,price:parseFloat($("f_price").value)||0,pack:$("f_pack").value.trim(),round:parseInt($("f_round").value,10)||1,vars:parseVars($("f_vars").value).map(nv=>{const old=(editing?.vars||[]).find(x=>x.n===nv.n);return old?{...old,...nv}:nv}),updated:Date.now()};
+  if(o.vars.length===1&&o.qty)o.vars[0]={...o.vars[0],q:o.qty};
   $("dlgItem").close();put("items",o);toast(editing?"품목을 수정했어요":"품목을 추가했어요");
 });
 $("fIp").addEventListener("submit",e=>{
@@ -657,7 +659,7 @@ document.addEventListener("click",async e=>{
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){q=e.target.value.trim().toLowerCase();const pos=e.target.selectionStart;render();const n=$("q");n.focus();n.setSelectionRange(pos,pos)}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList?.contains("ni")){e.preventDefault();e.target.blur()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.target.classList?.contains("ni")||e.target.classList?.contains("vq"))){e.preventDefault();e.target.blur()}});
 document.addEventListener("change",e=>{
   if(e.target.id==="fs"){fs=e.target.value;render()}
   if(e.target.id==="fg"){fg=e.target.value;render()}
@@ -666,7 +668,8 @@ document.addEventListener("change",e=>{
   if(e.target.dataset.ck){const it=S.items.find(i=>i.id===e.target.dataset.ck);if(it){const on=e.target.checked,o={...it,updated:Date.now()};
     if(on){o.status="ordered";if(!o.order)o.order=today()}else{o.status="plan";o.order=""}
     lastDel={items:[it]};put("items",o);toast(on?`‘${it.name}’ 발주 완료로 체크했어요`:`‘${it.name}’을(를) 미발주로 바꿨어요`,true)}}
-  if(e.target.dataset.nf){const it=S.items.find(i=>i.id===e.target.dataset.nid),k=e.target.dataset.nf,v=Math.max(0,k==="price"?parseFloat(e.target.value)||0:parseInt(e.target.value,10)||0);if(it&&(+it[k]||0)!==v)put("items",{...it,[k]:v,updated:Date.now()});return}
+  if(e.target.dataset.nf){const it=S.items.find(i=>i.id===e.target.dataset.nid),k=e.target.dataset.nf,v=Math.max(0,k==="price"?parseFloat(e.target.value)||0:parseInt(e.target.value,10)||0);if(it&&(+it[k]||0)!==v){const o={...it,[k]:v,updated:Date.now()};if(k==="qty"&&o.vars?.length===1)o.vars=[{...o.vars[0],q:v}];put("items",o)}return}
+  if(e.target.dataset.vid){const it=S.items.find(i=>i.id===e.target.dataset.vid),k=+e.target.dataset.vk,v=Math.max(0,parseInt(e.target.value,10)||0);if(it&&it.vars?.[k]&&(+it.vars[k].q||0)!==v){const vars=it.vars.map((x,j)=>j===k?{...x,q:v}:x);put("items",{...it,vars,qty:vars.reduce((a,x)=>a+(+x.q||0),0),updated:Date.now()})}return}
   if(e.target.dataset.st){const it=S.items.find(i=>i.id===e.target.dataset.st);if(it){const o={...it,status:e.target.value,updated:Date.now()};if(o.status==="done"&&!o.arrive)o.arrive=today();if(isOrd(o)&&!o.order)o.order=today();put("items",o)}}
 });
 
