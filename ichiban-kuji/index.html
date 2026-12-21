@@ -95,7 +95,8 @@ th{text-align:start;color:var(--mute);font-weight:500;font-size:12.5px;padding:1
 td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
 tbody tr:last-child td{border:0}
 tbody tr:hover td{background:var(--hover)}
-td.n,th.n{text-align:right}td.n,td.d{white-space:nowrap;font-variant-numeric:tabular-nums}td.d{color:var(--sub)}
+td.n,th.n{text-align:right}
+.ni{width:92px;text-align:right;padding:5px 8px;min-height:0;border:1px solid var(--line);border-radius:6px;background:transparent;font:inherit;font-variant-numeric:tabular-nums;color:var(--ink)}.ni:hover{border-color:var(--line2)}.ni:focus{outline:none;border-color:var(--ink);background:var(--panel)}.ni::-webkit-inner-spin-button{display:none}.ni{-moz-appearance:textfield}.ni::placeholder{color:var(--mute)}td.n,td.d{white-space:nowrap;font-variant-numeric:tabular-nums}td.d{color:var(--sub)}
 td.gr{font-weight:700;white-space:nowrap}
 .memo{font-size:12.5px;color:var(--mute);margin-top:2px}
 .late{display:inline-block;margin-inline-start:6px;font-size:11.5px;font-weight:600;color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent);padding:1px 6px;border-radius:4px}
@@ -422,10 +423,9 @@ function render(){
     <td style="min-width:200px"><strong style="font-weight:600">${esc(i.name)}</strong>${i.cat&&i.cat!==i.name?` <span style="color:var(--mute);font-size:12.5px">${esc(i.cat)}</span>`:""}${i.dnote?`<span class="dnt">${esc(i.dnote)}</span>`:""}
       ${i.vars?.length?`<div class="vars">${i.vars.map(v=>`<span>${imgSrc(v)?`<img src="${esc(imgSrc(v))}" alt="">`:""}${esc(v.n)}<b>${fmt(v.q)}</b></span>`).join("")}</div>`:""}
       ${[i.pack,i.memo].filter(Boolean).length?`<div class="sub2">${[i.pack,i.memo].filter(Boolean).map(esc).join(" · ")}</div>`:""}</td>
-    <td class="n">${fmt(i.qty)}</td>
-    <td class="n">${i.perBox?fmt(i.perBox):""}</td>
-    <td class="n">${i.price?won(i.price):""}</td>
-    <td class="n">${i.price&&i.perBox?won(i.price*i.perBox):""}</td>
+    <td class="n"><input class="ni" type="number" min="0" step="1" inputmode="numeric" data-nf="qty" data-nid="${esc(i.id)}" value="${i.qty||""}" placeholder="0" aria-label="발주 수량"></td>
+    <td class="n"><input class="ni" type="number" min="0" step="1" inputmode="numeric" data-nf="perBox" data-nid="${esc(i.id)}" value="${i.perBox||""}" placeholder="—" aria-label="1판 수량" style="width:64px"></td>
+    <td class="n"><input class="ni" type="number" min="0" step="1" inputmode="numeric" data-nf="price" data-nid="${esc(i.id)}" value="${i.price||""}" placeholder="—" aria-label="개당 가격"></td>
     <td><select class="st" aria-label="발주 현황" data-st="${esc(i.id)}" style="--c:${s[2]}">${STATUS.map(x=>`<option value="${x[0]}"${x[0]===s[0]?" selected":""}>${esc(stLabel(i,x[0]))}</option>`).join("")}</select></td>
     <td style="white-space:nowrap">${esc(i.vendor||"")}</td>
     <td class="d">${dshort(i.arrive)}${isLate(i)?'<span class="late">지연</span>':""}</td>
@@ -465,7 +465,7 @@ function render(){
       <select id="fv" aria-label="업체 필터"><option value="">모든 업체</option>${vendors.map(v=>`<option${fv===v?" selected":""}>${esc(v)}</option>`).join("")}</select>
       <button class="pri" id="addItem">+ 품목 추가</button>
     </div>
-    <div class="tbl scroll"><table class="stack"><thead><tr>${p?"":"<th>IP</th>"}<th>발주</th><th>등급</th><th>품목 · 종류별 발주 수량</th><th class="n">발주 수량</th><th class="n">1판 수량</th><th class="n">개당 가격</th><th class="n">1판 원가</th><th>발주 현황</th><th>담당업체</th><th>입고일</th><th></th></tr></thead>
+    <div class="tbl scroll"><table class="stack"><thead><tr>${p?"":"<th>IP</th>"}<th>발주</th><th>등급</th><th>품목 · 종류별 발주 수량</th><th class="n">발주 수량</th><th class="n">1판 수량</th><th class="n">개당 가격</th><th>발주 현황</th><th>담당업체</th><th>입고일</th><th></th></tr></thead>
     <tbody>${rows||`<tr><td colspan="13" class="empty">${items.length?"조건에 맞는 품목이 없어요":"아직 품목이 없어요. ‘+ 품목 추가’로 시작하세요"}</td></tr>`}</tbody></table></div>
   </section>`;
 }
@@ -657,6 +657,7 @@ document.addEventListener("click",async e=>{
 document.addEventListener("input",e=>{
   if(e.target.id==="q"){q=e.target.value.trim().toLowerCase();const pos=e.target.selectionStart;render();const n=$("q");n.focus();n.setSelectionRange(pos,pos)}
 });
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList?.contains("ni")){e.preventDefault();e.target.blur()}});
 document.addEventListener("change",e=>{
   if(e.target.id==="fs"){fs=e.target.value;render()}
   if(e.target.id==="fg"){fg=e.target.value;render()}
@@ -665,6 +666,7 @@ document.addEventListener("change",e=>{
   if(e.target.dataset.ck){const it=S.items.find(i=>i.id===e.target.dataset.ck);if(it){const on=e.target.checked,o={...it,updated:Date.now()};
     if(on){o.status="ordered";if(!o.order)o.order=today()}else{o.status="plan";o.order=""}
     lastDel={items:[it]};put("items",o);toast(on?`‘${it.name}’ 발주 완료로 체크했어요`:`‘${it.name}’을(를) 미발주로 바꿨어요`,true)}}
+  if(e.target.dataset.nf){const it=S.items.find(i=>i.id===e.target.dataset.nid),k=e.target.dataset.nf,v=Math.max(0,k==="price"?parseFloat(e.target.value)||0:parseInt(e.target.value,10)||0);if(it&&(+it[k]||0)!==v)put("items",{...it,[k]:v,updated:Date.now()});return}
   if(e.target.dataset.st){const it=S.items.find(i=>i.id===e.target.dataset.st);if(it){const o={...it,status:e.target.value,updated:Date.now()};if(o.status==="done"&&!o.arrive)o.arrive=today();if(isOrd(o)&&!o.order)o.order=today();put("items",o)}}
 });
 
