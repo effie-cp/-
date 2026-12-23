@@ -65,7 +65,7 @@ main{padding:32px clamp(16px,3vw,40px) 60px;max-width:1240px;width:100%}
 .ti{width:100%;min-width:120px;padding:5px 8px;min-height:0;border:1px solid var(--line);border-radius:6px;background:transparent;font:inherit;font-size:13px;color:var(--ink)}.ti:hover{border-color:var(--line2)}.ti:focus{outline:none;border-color:var(--ink);background:var(--panel)}.ti::placeholder{color:var(--mute)}
 .pg{margin-top:14px}.pg>header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 2px}.pg h4{margin:0;font-size:16px;font-weight:700}.pg header small{color:var(--mute);font-size:12.5px}
 .pd{margin:8px 0 0;background:var(--panel);border-radius:10px;box-shadow:0 0 0 1px var(--line)}.pd summary{cursor:pointer;padding:10px 14px;font-size:13.5px;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}.pd summary::-webkit-details-marker{display:none}.pd summary::before{content:"▸";color:var(--mute);font-size:11px;transition:transform .15s}.pd[open] summary::before{transform:rotate(90deg)}.pd summary small{font-weight:500;color:#10b981}.pd summary small.miss{color:var(--mute)}
-.pdt{width:100%;border-collapse:collapse}.pdt th{width:190px;text-align:start;font-weight:500;font-size:13px;color:var(--sub);padding:6px 14px;vertical-align:top;padding-top:12px;border-top:1px solid var(--line)}.pdt td{padding:6px 14px 6px 0;border-top:1px solid var(--line)}.pdt textarea{resize:vertical;field-sizing:content;min-height:32px;line-height:1.45}
+.pdt{width:100%;border-collapse:collapse}.pdt .pl{font-weight:500;color:var(--sub);border-color:transparent;resize:none}.pdt .pl:hover{border-color:var(--line)}.pdt th textarea{min-width:0}.px{width:36px;padding:6px 8px 6px 0!important;vertical-align:top}.px button{min-height:0;width:28px;height:28px;padding:0;border:0;background:none;color:var(--mute);font-size:16px;margin-top:2px}.px button:hover{color:var(--red);background:var(--hover)}.pdt th{width:210px;text-align:start;font-weight:500;font-size:13px;color:var(--sub);padding:6px 8px 6px 14px;vertical-align:top;border-top:1px solid var(--line)}.pdt td.px{border-top:1px solid var(--line)}.pdt td{padding:6px 14px 6px 0;border-top:1px solid var(--line)}.pdt textarea{resize:vertical;field-sizing:content;min-height:32px;line-height:1.45}
 .pdb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 14px 12px;border-top:1px solid var(--line)}.pdb small{color:var(--mute);font-size:12px}
 @media(max-width:600px){.pdt th{display:block;width:auto;border:0;padding-bottom:0}.pdt td{display:block;border:0;padding:4px 14px 8px}}
 .pg .tbl{margin-top:8px}.pg td{vertical-align:middle}.lk{display:flex;gap:6px;align-items:center}.lk a{flex:none;font-size:12.5px;color:var(--ink);text-decoration:none;border:1px solid var(--line2);border-radius:6px;padding:4px 8px;white-space:nowrap}.lk a:hover{background:var(--hover)}
@@ -332,7 +332,8 @@ const prodName=i=>(i.cat||i.name||"").replace(/\s*\([^)]*\)\s*$/,"").trim();
 const prodKey=i=>prodName(i).replace(/\s+/g,"").toLowerCase();
 const normUrl=u=>{u=(u||"").trim();return !u||/^https?:\/\//i.test(u)?u:"https://"+u};
 const PF=[["model","품명 및 모델명"],["cert","인증·허가 사항"],["origin","제조국"],["maker","제조자"],["as","A/S 책임자와 전화번호"],["warranty","품질보증기준"]];
-const PF_COMMON={maker:"(주)뤼튼테크놀로지스",as:"크랙 고객센터 070-4138-2885",warranty:"결함·하자 등에 따른 소비자피해는 공정거래위원회 고시 「소비자분쟁해결기준」에 따라 보상 가능함"};
+const PF_COMMON=[["제조자","(주)뤼튼테크놀로지스"],["A/S 책임자와 전화번호","크랙 고객센터 070-4138-2885"],["품질보증기준","결함·하자 등에 따른 소비자피해는 공정거래위원회 고시 「소비자분쟁해결기준」에 따라 보상 가능함"]];
+const pdRows=o=>Array.isArray(o?.rows)?o.rows:PF.map(([f2,l])=>({l,v:(o&&o[f2])||""}));
 const pid=k=>"p-"+[...k].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7).toString(36);
 const productOf=k=>S.products.find(p=>p.key===k);
 const openPd=new Set();
@@ -641,10 +642,10 @@ function renderCatalog(){
       <td class="d">${dshort(i.order)}</td>
       <td><div class="lk"><input class="ti" data-cf="link" data-cid="${esc(i.id)}" value="${esc(i.link||"")}" placeholder="상품 링크" aria-label="상품 링크">${i.link?`<a href="${esc(i.link)}" target="_blank" rel="noopener">열기 ↗</a>`:""}</div></td>
       <td class="ra"><button data-ed="${esc(i.id)}">수정</button></td></tr>`}).join("");
-    const pd=productOf(k)||{},nPd=PF.filter(([f])=>pd[f]).length;
-    const pdHtml=`<details class="pd" data-pdk="${esc(k)}"${openPd.has(k)?" open":""}><summary>상품 상세 정보 <small class="num${nPd<PF.length?" miss":""}">${nPd}/${PF.length} 입력</small></summary>
-      <table class="pdt"><tbody>${PF.map(([f,l])=>`<tr><th>${l}</th><td><textarea class="ti" rows="1" data-pf="${f}" data-pkey="${esc(k)}" aria-label="${l}" placeholder="${f==="model"?`예: ${esc(title)} (크기, 소재)`:esc(PF_COMMON[f]||"")}">${esc(pd[f]||"")}</textarea></td></tr>`).join("")}</tbody></table>
-      <div class="pdb"><button data-pfill="${esc(k)}">공통 항목 채우기</button><button data-pcopy="${esc(k)}">표 복사</button><small>공통 항목: 제조자 · A/S · 품질보증기준 (빈 칸만 채워요)</small></div></details>`;
+    const rws=pdRows(productOf(k)),nPd=rws.filter(r=>r.v).length;
+    const pdHtml=`<details class="pd" data-pdk="${esc(k)}"${openPd.has(k)?" open":""}><summary>상품 상세 정보 <small class="num${nPd<rws.length||!rws.length?" miss":""}">${nPd}/${rws.length} 입력</small></summary>
+      <table class="pdt"><tbody>${rws.map((r,n)=>`<tr><th><textarea class="ti pl" rows="1" data-prl="${n}" data-pkey="${esc(k)}" aria-label="항목 이름" placeholder="항목 이름">${esc(r.l)}</textarea></th><td><textarea class="ti" rows="1" data-prv="${n}" data-pkey="${esc(k)}" aria-label="${esc(r.l||"내용")}" placeholder="내용">${esc(r.v)}</textarea></td><td class="px"><button data-prdel="${n}" data-pkey="${esc(k)}" aria-label="항목 삭제" title="항목 삭제">×</button></td></tr>`).join("")}</tbody></table>
+      <div class="pdb"><button data-padd="${esc(k)}">+ 항목 추가</button><button data-pfill="${esc(k)}">공통 항목 채우기</button><button data-pcopy="${esc(k)}">표 복사</button><small>공통 항목: 제조자 · A/S · 품질보증기준</small></div></details>`;
     return `<section class="pg"><header><h4>${esc(title)}</h4><small class="num">제작 ${its.length}회 · 작품 ${ipsN}개 · ${vs.length?"업체 "+vs.map(esc).join(", "):"업체 미정"}</small></header>${pdHtml}
       <div class="tbl scroll"><table class="stack"><thead><tr><th>작품 · 등급</th><th style="min-width:170px">사이즈 · 사양</th><th>제작 업체</th><th class="n">발주 수량</th><th class="n">개당 가격</th><th>발주일</th><th style="min-width:220px">상품 링크</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`}).join("");
   $("main").innerHTML=`
@@ -703,8 +704,10 @@ $("undo").addEventListener("click",async()=>{
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.dataset.vend!==undefined){sel="all";fv=t.dataset.vend;q="";fs="";fg="";render();scrollTo({top:0});return}
-  if(t.dataset.pfill){const k=t.dataset.pfill,o=productOf(k)||{id:pid(k),key:k},n={...o};let c=0;for(const[f2,v]of Object.entries(PF_COMMON))if(!n[f2]){n[f2]=v;c++}if(c){openPd.add(k);put("products",n);toast(`공통 항목 ${c}개를 채웠어요`)}else toast("공통 항목이 이미 다 채워져 있어요");return}
-  if(t.dataset.pcopy){const o=productOf(t.dataset.pcopy)||{};const txt=PF.map(([f2,l])=>`${l}\t${o[f2]||""}`).join("\n");navigator.clipboard?.writeText(txt).then(()=>toast("상품 상세 정보를 복사했어요. 시트나 문서에 붙여넣으세요"),()=>toast("복사하지 못했어요"));return}
+  if(t.dataset.pfill){const k=t.dataset.pfill,o=productOf(k)||{id:pid(k),key:k},rows=pdRows(o).map(r=>({...r}));let c=0;for(const[l,v]of PF_COMMON){const r=rows.find(x=>x.l.replace(/\s/g,"")===l.replace(/\s/g,""));if(r){if(!r.v){r.v=v;c++}}else{rows.push({l,v});c++}}if(c){openPd.add(k);put("products",{id:o.id,key:k,rows});toast(`공통 항목 ${c}개를 채웠어요`)}else toast("공통 항목이 이미 다 채워져 있어요");return}
+  if(t.dataset.padd){const k=t.dataset.padd,o=productOf(k)||{id:pid(k),key:k},rows=[...pdRows(o),{l:"",v:""}];openPd.add(k);put("products",{id:o.id,key:k,rows});setTimeout(()=>{const a=document.querySelectorAll(`[data-pkey="${CSS.escape(k)}"][data-prl]`);a[a.length-1]?.focus()},50);return}
+  if(t.dataset.prdel!==undefined){const k=t.dataset.pkey,o=productOf(k)||{id:pid(k),key:k},rows=pdRows(o).filter((_,j)=>j!==+t.dataset.prdel);put("products",{id:o.id,key:k,rows});return}
+  if(t.dataset.pcopy){const txt=pdRows(productOf(t.dataset.pcopy)).filter(r=>r.l||r.v).map(r=>`${r.l}\t${r.v}`).join("\n");navigator.clipboard?.writeText(txt).then(()=>toast("상품 상세 정보를 복사했어요. 시트나 문서에 붙여넣으세요"),()=>toast("복사하지 못했어요"));return}
   if(t.id==="addVend"){const n=$("newVend").value.trim();if(!n)return;if(vendorOf(n)){toast("이미 있는 업체예요");return}put("vendors",{id:uid(),name:n});toast(`‘${n}’ 업체를 추가했어요`);return}
   if(t.dataset.ptab){ptab=t.dataset.ptab;render();return}
   if(t.dataset.sel){sel=t.dataset.sel;q="";fs="";fv="";fg="";ptab="lineup";render();scrollTo({top:0});return}
@@ -742,7 +745,7 @@ document.addEventListener("change",e=>{
   if(e.target.dataset.nf){const it=S.items.find(i=>i.id===e.target.dataset.nid),k=e.target.dataset.nf,v=Math.max(0,k==="price"?parseFloat(e.target.value)||0:parseInt(e.target.value,10)||0);if(it&&(+it[k]||0)!==v){const o={...it,[k]:v,updated:Date.now()};if(k==="qty"&&o.vars?.length===1)o.vars=[{...o.vars[0],q:v}];put("items",o)}return}
   if(e.target.dataset.vid){const it=S.items.find(i=>i.id===e.target.dataset.vid),k=+e.target.dataset.vk,v=Math.max(0,parseInt(e.target.value,10)||0);if(it&&it.vars?.[k]&&(+it.vars[k].q||0)!==v){const vars=it.vars.map((x,j)=>j===k?{...x,q:v}:x);put("items",{...it,vars,qty:vars.reduce((a,x)=>a+(+x.q||0),0),updated:Date.now()})}return}
   if(e.target.dataset.cf){const it=S.items.find(i=>i.id===e.target.dataset.cid),k=e.target.dataset.cf;let v=e.target.value.trim();if(k==="link")v=normUrl(v);if(it&&(it[k]||"")!==v)put("items",{...it,[k]:v,updated:Date.now()});return}
-  if(e.target.dataset.pf){const k=e.target.dataset.pkey,f2=e.target.dataset.pf,v=e.target.value.trim(),o=productOf(k)||{id:pid(k),key:k};if((o[f2]||"")!==v)put("products",{...o,[f2]:v});return}
+  if(e.target.dataset.prl!==undefined||e.target.dataset.prv!==undefined){const k=e.target.dataset.pkey,isL=e.target.dataset.prl!==undefined,n=+(isL?e.target.dataset.prl:e.target.dataset.prv),v=e.target.value.trim(),o=productOf(k)||{id:pid(k),key:k},rows=pdRows(o).map(r=>({...r}));if(!rows[n])return;if((isL?rows[n].l:rows[n].v)===v)return;rows[n][isL?"l":"v"]=v;put("products",{id:o.id,key:k,rows});return}
   if(e.target.dataset.vf){const n=e.target.dataset.vname,k=e.target.dataset.vf,v=e.target.value.trim(),o=vendorOf(n)||{id:uid(),name:n};if((o[k]||"")!==v)put("vendors",{...o,[k]:v});return}
   if(e.target.id==="cq"){cq=e.target.value.trim().toLowerCase();render();return}
   if(e.target.dataset.st){const it=S.items.find(i=>i.id===e.target.dataset.st);if(it){const o={...it,status:e.target.value,updated:Date.now()};if(o.status==="done"&&!o.arrive)o.arrive=today();if(isOrd(o)&&!o.order)o.order=today();put("items",o)}}
